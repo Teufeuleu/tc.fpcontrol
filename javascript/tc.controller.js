@@ -67,6 +67,52 @@ declareattribute({
 	default: 0.1,
 });
 
+// What to control. `control <name>` / `control_camera <name>` set both target and targettype.
+var target = "";
+declareattribute({
+	name: "target",
+	setter: "set_target",
+	label: "Target",
+	type: "string",
+});
+
+var targettype = 0;
+declareattribute({
+	name: "targettype",
+	setter: "set_targettype",
+	style: "enumindex",
+	enumvals: ["Object", "Camera"],
+	label: "Target type",
+});
+
+// Which node of the target's hierarchy (the target itself or one of its ancestors) receives
+// the translation / yaw / pitch+roll. Empty means that channel is not controlled.
+// Setting `target` (or `control <name>`) sets all three to the target.
+// `rotation_node <name>` sets both yaw_node and pitch_node; a role message without argument releases it.
+var position_node = "";
+declareattribute({
+	name: "position_node",
+	setter: "set_position_node",
+	label: "Position node",
+	type: "string",
+});
+
+var yaw_node = "";
+declareattribute({
+	name: "yaw_node",
+	setter: "set_yaw_node",
+	label: "Yaw node",
+	type: "string",
+});
+
+var pitch_node = "";
+declareattribute({
+	name: "pitch_node",
+	setter: "set_pitch_node",
+	label: "Pitch node",
+	type: "string",
+});
+
 var camera = "";
 declareattribute({
 	name: "camera",
@@ -183,12 +229,12 @@ class AnimMath {
 // TARGET RESOLUTION
 /////////////////////////////////////////////
 
-// Wraps anything we can read a world transform from, and write a transform to:
-// a jit.anim.node, or an animable jit.gl object (with its built-in node or a user-attached one).
+// Wraps the jit.anim.node behind a name: a jit.anim.node itself, or an animable jit.gl object.
 class Target {
     constructor(name) {
         this.name = name;
         this.cls = "";
+        this.node_name = "";
         this.node = null; // jit.proxy of the jit.anim.node we read from and write to
         this.last_right_h = new FF_Vector(1, 0, 0); // last valid horizontal right vector, see heading_axes()
         this.valid = this.resolve();
@@ -209,8 +255,22 @@ class Target {
         p.freepeer();
         if (!node_name) return false;
         this.cls = cls;
+        this.node_name = node_name;
         this.node = make_proxy(node_name);
         return true;
+    }
+
+    // Names of our node and all its ancestors, from the node up to the root
+    chain_names() {
+        const names = [this.node_name];
+        let name = as_name(this.node.send("getanim"));
+        while (name && names.length < 64) {
+            names.push(name);
+            const p = make_proxy(name);
+            name = as_name(p.send("getanim"));
+            p.freepeer();
+        }
+        return names;
     }
 
     // World transforms of jit.anim.nodes are only recomputed lazily, so before reading them
@@ -242,14 +302,26 @@ class Target {
         };
     }
 
-    set_world(pos, quat) {
+    // Moves the node by `delta` (FF_Vector), in world space
+    translate(delta) {
         const parent = this.refresh();
+        let pos = delta.addNew(as_vec(this.node.send("getworldpos"), [0, 0, 0])).toArray();
         if (parent) {
             pos = as_vec(parent.send("worldtolocal", pos), pos);
-            quat = as_vec(parent.send("worldtolocal_quat", quat), quat);
             parent.freepeer();
         }
         this.node.send("position", pos);
+        this.node.send("update_node");
+    }
+
+    // Rotates the node by world-space rotation vectors (FF_Vector, axis * degrees), around its origin
+    rotate(rotvecs) {
+        const parent = this.refresh();
+        let quat = anim_math.rotate_world(as_vec(this.node.send("getworldquat"), [0, 0, 0, 1]), rotvecs);
+        if (parent) {
+            quat = as_vec(parent.send("worldtolocal_quat", quat), quat);
+            parent.freepeer();
+        }
         this.node.send("quat", quat);
         this.node.send("update_node");
     }
@@ -293,7 +365,8 @@ class Controller {
 		this.flymode = flymode == 1;
 		this.control_obj_type = ""; // 'cam' if the camera is the target, 'obj' otherwise
 
-        this.target = null; // Target being controlled
+        this.target = null; // Target being controlled (its own node is the "leaf" we read orientation from)
+        this.roles = { position: null, yaw: null, pitch: null }; // Targets overriding the leaf for each role
         this.cam = null;    // Target used as the view-space reference
 
         // The accumulator node is only driven by our jit.anim.drive and reset every frame:
@@ -326,33 +399,69 @@ class Controller {
         this.dummy_node = new JitterObject("jit.anim.node"); // Only used to output a worldtransform
 	}
 
-	// Taking control over a new target. No re-parenting: we just remember what to write to.
-	control(obj_name, obj_type) {
-        if (obj_name === undefined || obj_name === "") {
-            this.release();
+	// (Re)builds the target from the `target` / `targettype` attributes, then the roles.
+	// No re-parenting: we just remember which nodes to write to.
+	apply() {
+        this.release();
+        if (!target) {
             outlet(0, "control");
-            return true;
-        }
-
-        const t = new Target(obj_name);
-        if (!t.valid) {
-            error(`tc.fpcontrol: ${obj_name} is not a jit.anim.node or an animable jit.gl object\n`);
             return false;
         }
-        if (obj_type === "obj" && !this.cam) {
+        const t = new Target(target);
+        if (!t.valid) {
+            error(`tc.fpcontrol: ${target} is not a jit.anim.node or an animable jit.gl object\n`);
+            target = "";
+            return false;
+        }
+        this.target = t;
+        this.control_obj_type = targettype ? "cam" : "obj";
+        if (this.control_obj_type === "obj" && !this.cam) {
             post(`tc.fpcontrol: no camera defined, view-space control will use world axes\n`);
         }
-
-        this.release();
-        this.target = t;
-        this.control_obj_type = obj_type;
+        this.apply_roles();
         this.flush_accumulator(); // Don't apply input received before taking control
 		this.set_bounds();
-        outlet(0, "control", obj_name);
+        outlet(0, "control", target);
         return true;
 	}
 
+    // (Re)builds the role nodes from the position_node / yaw_node / pitch_node attributes.
+    // Empty: not controlled. Otherwise it must be the target's own node or one of its ancestors,
+    // if not it's reported and left uncontrolled.
+    apply_roles() {
+        this.free_roles();
+        if (!this.target) return;
+        const chain = this.target.chain_names();
+        const resolve_role = (attr, value) => {
+            if (!value) return null;
+            const n = new Target(value);
+            if (n.valid && chain.includes(n.node_name)) return n;
+            if (n.valid) n.free();
+            error(`tc.fpcontrol: ${attr} ${value} is not ${target}'s node or one of its parents, not controlled\n`);
+            return undefined;
+        };
+        this.roles.position = resolve_role("position_node", position_node);
+        if (this.roles.position === undefined) { this.roles.position = null; position_node = ""; }
+        this.roles.yaw = resolve_role("yaw_node", yaw_node);
+        if (this.roles.yaw === undefined) { this.roles.yaw = null; yaw_node = ""; }
+        this.roles.pitch = resolve_role("pitch_node", pitch_node);
+        if (this.roles.pitch === undefined) { this.roles.pitch = null; pitch_node = ""; }
+    }
+
+    // The Target receiving a role's changes, or null if that role is not controlled
+    role(name) {
+        return this.roles[name];
+    }
+
+    free_roles() {
+        for (const k in this.roles) {
+            if (this.roles[k]) this.roles[k].free();
+            this.roles[k] = null;
+        }
+    }
+
     release() {
+        this.free_roles();
         if (this.target) {
             this.target.free();
             this.target = null;
@@ -402,24 +511,32 @@ class Controller {
 
         const moved = d_pos.length() > EPSILON || d_rot.length() > EPSILON;
         if (moved) {
-            const W = this.target.world();
-            let rot_world; // world-space rotation vectors (axis * degrees), applied in order
-            let delta;     // world-space translation
+            const W = this.target.world(); // orientation always comes from the target's own node
+            let rots;  // world-space rotations, applied in order: [role, FF_Vector axis * degrees]
+            let delta; // world-space translation
 
             if (this.control_obj_type === "cam") {
                 if (this.flymode) {
                     // Pitch around the actual right axis, then yaw around world up: no roll.
                     const right = anim_math.rotate_vector(W.quat, new FF_Vector(1, 0, 0));
-                    rot_world = [right.multNew(d_rot.x), WORLD_UP.multNew(d_rot.y)];
+                    rots = [["pitch", right.multNew(d_rot.x)], ["yaw", WORLD_UP.multNew(d_rot.y)]];
                     delta = anim_math.rotate_vector(W.quat, d_pos); // Move toward where we look
                 } else {
                     // Pitch around horizontal right, roll around horizontal back, then yaw around world up.
                     // Pitching before yawing keeps the right axis exactly horizontal: no roll creeps in.
                     const { right_h, back_h } = this.target.heading_axes(W.quat);
-                    rot_world = [right_h.multNew(d_rot.x), back_h.multNew(d_rot.z), WORLD_UP.multNew(d_rot.y)];
+                    rots = [
+                        ["pitch", right_h.multNew(d_rot.x)],
+                        ["pitch", back_h.multNew(d_rot.z)],
+                        ["yaw", WORLD_UP.multNew(d_rot.y)],
+                    ];
                     // Move on the horizontal plane, Y is world up
                     delta = combine(right_h, d_pos.x, WORLD_UP, d_pos.y, back_h, d_pos.z);
                 }
+                // Predict the resulting orientation to cancel accumulated roll errors
+                const predicted = anim_math.rotate_world(W.quat, rots.map(r => r[1]));
+                const correction = this.role("pitch") ? this.relevel(predicted) : null;
+                if (correction) rots.push(["pitch", correction]);
 
             } else if (controlmode == 0) {
                 // View space: axes come from the camera's horizontal heading.
@@ -427,7 +544,7 @@ class Controller {
                 if (this.cam) {
                     ({ right_h, back_h } = this.cam.heading_axes(this.cam.world().quat));
                 }
-                rot_world = [right_h.multNew(-d_rot.x), WORLD_UP.multNew(-d_rot.y)];
+                rots = [["pitch", right_h.multNew(-d_rot.x)], ["yaw", WORLD_UP.multNew(-d_rot.y)]];
                 delta = combine(right_h, d_pos.x, WORLD_UP, d_pos.y, back_h, d_pos.z);
 
             } else {
@@ -435,14 +552,19 @@ class Controller {
                 // (rotating around a local axis == rotating around that axis expressed in world space)
                 const right = anim_math.rotate_vector(W.quat, new FF_Vector(1, 0, 0));
                 const up = anim_math.rotate_vector(W.quat, new FF_Vector(0, 1, 0));
-                rot_world = [right.multNew(-d_rot.x), up.multNew(-d_rot.y)];
+                rots = [["pitch", right.multNew(-d_rot.x)], ["yaw", up.multNew(-d_rot.y)]];
                 delta = anim_math.rotate_vector(W.quat, d_pos);
             }
 
-            const new_pos = delta.addNew(W.pos).toArray();
-            let new_quat = anim_math.rotate_world(W.quat, rot_world);
-            if (this.control_obj_type === "cam") new_quat = this.relevel(new_quat);
-            this.target.set_world(new_pos, new_quat);
+            // A world-space change applied to any ancestor is passed on as-is to the target,
+            // so each change can go to its role's node. Rotations pivot around that node's origin.
+            // Uncontrolled roles (empty attribute) are skipped.
+            for (const [role, r] of rots) {
+                const node = this.role(role);
+                if (node && r.length() > EPSILON) node.rotate([r]);
+            }
+            const pos_node = this.role("position");
+            if (pos_node && delta.length() > EPSILON) pos_node.translate(delta);
         }
 
         this.update_bounds();
@@ -451,13 +573,14 @@ class Controller {
     // Jitter stores quaternions in single precision, so tiny roll errors accumulate over time.
     // Cancel them by rotating around the view axis until the right vector is horizontal again.
     // In walk mode, only do it for tiny rolls so that intentional roll (turn z) is preserved.
+    // Returns the world-space correction rotation (FF_Vector axis * degrees), or null.
     relevel(quat) {
         const right = anim_math.rotate_vector(quat, new FF_Vector(1, 0, 0));
         const up = anim_math.rotate_vector(quat, new FF_Vector(0, 1, 0));
-        if (Math.abs(right.y) < 1e-7 || (!this.flymode && Math.abs(right.y) > 0.01)) return quat;
+        if (Math.abs(right.y) < 1e-7 || (!this.flymode && Math.abs(right.y) > 0.01)) return null;
         const forward = anim_math.rotate_vector(quat, new FF_Vector(0, 0, -1));
         const angle = Math.atan2(right.y, up.y) * 180 / Math.PI;
-        return anim_math.rotate_world(quat, [forward.multNew(angle)]);
+        return forward.multNew(angle);
     }
 
 	move(x, y, z) {
@@ -488,15 +611,15 @@ class Controller {
 		this.drive.ease = this.ease;
 	}
 
-    // Stop any ongoing motion, and put the target back at its parent's origin
+    // Stop any ongoing motion, and reset what we control: the position node's local position,
+    // and the yaw/pitch nodes' local orientation (uncontrolled roles are left alone)
 	reset() {
         this.drive.move(0, 0, 0);
         this.drive.turn(0, 0, 0);
         this.flush_accumulator();
-        if (this.target) {
-            this.target.node.send("position", [0, 0, 0]);
-            this.target.node.send("quat", [0, 0, 0, 1]);
-        }
+        if (this.role("position")) this.role("position").node.send("position", [0, 0, 0]);
+        if (this.role("yaw")) this.role("yaw").node.send("quat", [0, 0, 0, 1]);
+        if (this.role("pitch")) this.role("pitch").node.send("quat", [0, 0, 0, 1]);
 	}
 
     // Re-resolve targets, e.g. after the user changed the @anim of the target or the camera
@@ -507,9 +630,7 @@ class Controller {
             this.cam = null;
             this.camera(name);
         }
-		if (this.target) {
-			this.control(this.target.name, this.control_obj_type);
-		}
+		if (target) this.apply();
     }
 
     set_show_bounds(v) {
@@ -568,16 +689,62 @@ function set_camera(name) {
 	}
 }
 
-// Select which object to control in view-space
+// Select which object to control in view-space (no argument: release the target)
 function control(obj_name) {
-	ctlr.control(obj_name, "obj");
+	targettype = 0;
+	set_target(obj_name);
 }
 
 // Select which camera to control
 function control_camera(obj_name) {
 	if (obj_name !== undefined) {
-		ctlr.control(obj_name, "cam");
+		targettype = 1;
+		set_target(obj_name);
 	}
+}
+
+// Roles explicitly set by the box's attributes, before the first frame: set_target won't override them
+const roles_set_at_init = { position: false, yaw: false, pitch: false };
+
+// Setting the target sets all roles to it. Before the first frame (i.e. while the box's
+// attributes are being applied), roles given as attributes are kept, whatever the order.
+function set_target(name) {
+	target = name ? String(name) : "";
+	if (!roles_set_at_init.position || world_bangs) position_node = target;
+	if (!roles_set_at_init.yaw || world_bangs) yaw_node = target;
+	if (!roles_set_at_init.pitch || world_bangs) pitch_node = target;
+	if (world_bangs) ctlr.apply();
+}
+
+function set_targettype(v) {
+	targettype = v > 0 ? 1 : 0;
+	if (world_bangs && target) ctlr.apply();
+}
+
+// No argument: that role is not controlled anymore
+function set_position_node(name) {
+	position_node = name ? String(name) : "";
+	if (!world_bangs) roles_set_at_init.position = true;
+	else ctlr.apply_roles();
+}
+
+function set_yaw_node(name) {
+	yaw_node = name ? String(name) : "";
+	if (!world_bangs) roles_set_at_init.yaw = true;
+	else ctlr.apply_roles();
+}
+
+function set_pitch_node(name) {
+	pitch_node = name ? String(name) : "";
+	if (!world_bangs) roles_set_at_init.pitch = true;
+	else ctlr.apply_roles();
+}
+
+// Shortcut: the same node receives yaw and pitch (no argument: rotation not controlled)
+function rotation_node(name) {
+	yaw_node = pitch_node = name ? String(name) : "";
+	if (!world_bangs) roles_set_at_init.yaw = roles_set_at_init.pitch = true;
+	else ctlr.apply_roles();
 }
 
 // Output from the second outlet a list of all controllable jit.gl and jit.anim.node objects in the entire patcher hierarchy
@@ -769,6 +936,7 @@ function ctx_callback(event) {
                 // First world bang: world initialized, we can set the camera
                 world_bangs = true;
                 set_camera(camera);
+                if (target) ctlr.apply(); // roles were already set from the box attributes
             }
             // Update once per frame only: reading world transforms twice in the same frame
             // could give stale values, and the second write would cancel the first.
