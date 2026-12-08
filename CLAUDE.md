@@ -1,0 +1,109 @@
+# tc.fpcontrol
+
+Max 9 package (min 9.1.4): first-person control of jit.gl cameras / objects / jit.anim.node hierarchies,
+"intuitively" in view space, from gamepad or jit.anim.drive-style `move` / `turn` / `elev` messages.
+
+## Layout
+
+- `javascript/tc.controller.js` — the main object, runs in Max's **[v8]** (not Node). `init/tc.jit.anim.control_init.txt`
+  aliases it as `[tc.fpcontrol]`. The header comment ("HOW IT WORKS") is the reference for the design.
+- `patchers/gamepad.drive.maxpat` — gamepad → move/turn messages.
+- `javascript/tc.gamepad.helper.js` — currently unused, ignore it.
+- `javascript/tc.debug.bridge.js` + `patchers/debug.maxpat` — debug/test harness (see Testing).
+- `help/tc.fpcontrol.maxhelp` — help patch. `README.md` — user docs (partly outdated: still describes the
+  old node-swapping approach).
+
+## Rules
+
+- Prefer Max's built-in files over hand-written maths/utilities. Already used:
+  - `include("FF_Vector.js")` — `/Applications/Max 9.2.2.app/Contents/Resources/C74/packages/Jitter Tools/jsextensions/FF_Vector.js`
+  - `require("implicit.context.js")` — `.../Jitter Tools/javascript/implicit.context.js` (drawto/root tracking)
+  - jit.anim.node methods for rotation/parent-space maths (`localtoworld`, `localtoworld_quat`, `worldtolocal`, `worldtolocal_quat`).
+- Never commit unless explicitly asked. The user commits themselves.
+- Code can't be run outside Max: test through the debug bridge, in the running patch.
+
+## Architecture (tc.controller.js)
+
+- **Input path**: `[jit.anim.drive]` drives a private accumulator node `fp_acc_node_<instance>` (movemode/turnmode
+  `parent`). Each frame `Controller.flush_accumulator()` reads its `position` and `rotate` (angle-axis, degrees), resets
+  it, and `Controller.update()` applies the delta to the target. This keeps the drive's easing/speed/units.
+- **Frame hook**: a JitterListener on the context root (`set_root` / `ctx_callback`). `update()` runs only for the first
+  event name seen (`frame_event`, in practice "swap"), otherwise updates are doubled/stale. The first frame sets
+  `world_bangs`, applies the camera and the target.
+- **Target** (`class Target`): always resolved to a jit.anim.node. An anim node is used as is; a jit.gl object resolves
+  through `getanim` (its built-in node or the user-attached one — they can't be told apart, and the gl object's
+  transform attributes are forwarded to it anyway). Consequence: controlling a gl object sharing a user node moves the
+  whole group. Never re-parents anything.
+- **Lazy world transforms**: jit.anim.node recomputes world transforms lazily. `Target.refresh()` sends `update_node`
+  from the chain root down before reading; write paths `update_node` after writing. Forgetting this gives stale values.
+- **AnimMath**: scratch node `fp_math_node_<instance>` + jit.proxy. `rotate_vector(quat, v)` (via `localtoworld`),
+  `rotate_world(quat, rotvecs)` (sets `rotate`, then `localtoworld_quat`, i.e. pre-multiplies).
+- **Roles**: `position`, `yaw`, `pitch`, each bound to a node name (attributes `position_node`, `yaw_node`,
+  `pitch_node`); empty = channel not controlled. Supports rigs (e.g. body node for position+yaw, head node for pitch).
+  Roles must be in the target's parent chain (`chain_names()`), otherwise error + attribute reset to "".
+  Changes are applied in world space per role node (`Target.translate`, `Target.rotate`); uncontrolled roles are skipped.
+- **Axes**:
+  - Camera walk mode: rotations `[pitch around right_h, roll around back_h, yaw around WORLD_UP]`, pitch applied
+    before yaw (avoids roll); translation on horizontal axes (`heading_axes`).
+  - Camera fly mode: pitch around actual right vector then yaw around up; translation = `rotate_vector(quat, d_pos)`.
+  - Objects, View space (`controlmode` 0): axes from the camera heading. Object space (1): object's own local axes.
+- **relevel()**: cancels float32 roll drift around the forward axis (always in fly mode, in walk mode only if
+  |right.y| < 0.01; only if the pitch role is controlled). Without it roll drifts ~7e-4 after 20k frames.
+- **Saved states / reset**: per role, in world space (`{node_name, pos, quat, heading}`), saved when the target is set
+  or when a role gets a new node. `heading_angle(quat)` = `atan2(-right.z, right.x)` (falls back to forward if right is
+  vertical). `reset_yaw` rotates around world up by the wrapped heading difference; `reset_pitch` sets
+  yaw(current − saved heading) × saved quat; `reset_position` translates by saved − current; `reset` stops the drive,
+  then rotation, then position. `control`/`target` clear saved states; `targettype`/`resync` keep them.
+- **drawto**: `dosetdrawto` tracks `applied_drawto`. Don't compare with `drawto` — implicit.context's getter already
+  returns the new value, so that check always bounced and left the drive without a drawto (nothing moved).
+- **Bounds**: a jit.gl.mesh line cube copying the leaf node's world transform each frame (`show_bounds`).
+
+## Message interface
+
+- `control <name>` / `control_camera <name>` / `target <name>` — set the target (and all three roles to it).
+  `targettype` attribute: 0 Object, 1 Camera.
+- `position_node`, `yaw_node`, `pitch_node` `[name]` — no argument releases the role. `rotation_node [name]` sets
+  yaw+pitch. Before the first frame, box-set role attributes win over the target's defaults.
+- `reset`, `reset_position`, `reset_yaw`, `reset_pitch`, `reset_rotation`, `save_state` (current pose becomes the
+  reset point).
+- `move x y z`, `turn x y z`, `elev v`, `anim_move`, `anim_turn`, `controllable` (lists controllable objects), `resync`,
+  `bang` (outputs target world transform).
+- Attributes: `ease`, `camera`, `flymode`, `controlmode`, `show_bounds`, `debug`.
+- `dbg_eval <id> <code>` — eval inside the v8 object, only when `@debug 1`; replies `dbg_result <id> <json>`.
+
+## Testing
+
+Ask the user to open `patchers/debug.maxpat` (jit.world `fpdbg`, gamepad, scene, bridge). It contains
+`[node.script tc.debug.bridge.js @autostart 1 @watch 1]` → `[route ctl tp]` → `[v8 tc.controller @camera cam @debug 1]`
+(varname `ctl`) and `[thispatcher]`. The bridge serves HTTP on `127.0.0.1:7474`:
+
+```sh
+curl -s localhost:7474/eval --data-binary 'ctlr.target && ctlr.target.world()'   # JS inside the v8 (needs @debug 1)
+curl -s localhost:7474/ctl  --data-binary 'control torus'                       # message to the controller
+curl -s localhost:7474/tp   --data-binary 'script send torus position 3 0 0'   # message to thispatcher
+curl -s localhost:7474/log                                                      # other controller output (?clear=1)
+```
+
+Scene varnames: `cam` (0 2 12), `torus` (3 0 0), `grp` anim node (−3 0 0, yaw 45) with `cube`, `node` (0 −1 −3)
+with `sph`, `plane`, rigs `rig_pos` (0 0 −6) → `rig_rot` → `rigobj`, and `body` (6 2 6) → `head`.
+
+To test deterministically, bypass the drive: write the accumulator and call `update()` yourself, e.g.
+`ctlr.acc_node.rotate = [angle_deg, ax, ay, az]; ctlr.acc_node.position = [x, y, z]; ctlr.update()`.
+
+After editing tc.controller.js, autowatch reloads the script, but **box attributes are not re-applied** (e.g. `@camera`,
+`@debug`). Restore the needed state by sending messages, e.g.:
+
+```sh
+curl -s localhost:7474/ctl --data-binary 'debug 1'
+curl -s localhost:7474/ctl --data-binary 'camera cam'
+curl -s localhost:7474/ctl --data-binary 'control_camera cam'   # or: control torus
+```
+
+Globals defined via `/eval` (helpers) are lost on reload. If the bridge times out, the patch is probably closed —
+ask the user to open it.
+
+## Open questions / known quirks
+
+- A box attribute with no value (e.g. `@pitch_node`) isn't applied by Max, so a box can't start with a role
+  released. Proposed: accept a `none` keyword. Not decided.
+- Saved states are world space: if something else moves a parent, `reset` returns to the saved world pose.
