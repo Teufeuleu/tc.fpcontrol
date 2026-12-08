@@ -326,6 +326,17 @@ class Target {
         this.node.send("update_node");
     }
 
+    // Sets the node's world orientation
+    set_world_quat(quat) {
+        const parent = this.refresh();
+        if (parent) {
+            quat = as_vec(parent.send("worldtolocal_quat", quat), quat);
+            parent.freepeer();
+        }
+        this.node.send("quat", quat);
+        this.node.send("update_node");
+    }
+
     // Horizontal right/back axes (FF_Vector), derived from the right vector of `quat`.
     // The right vector stays horizontal with yaw/pitch, so this doesn't flip when going
     // upside down (unlike deriving it from the view direction).
@@ -366,7 +377,8 @@ class Controller {
 		this.control_obj_type = ""; // 'cam' if the camera is the target, 'obj' otherwise
 
         this.target = null; // Target being controlled (its own node is the "leaf" we read orientation from)
-        this.roles = { position: null, yaw: null, pitch: null }; // Targets overriding the leaf for each role
+        this.roles = { position: null, yaw: null, pitch: null }; // Target receiving each role's changes (null: not controlled)
+        this.saved = { position: null, yaw: null, pitch: null }; // State of each role's node when it was assigned, see save_role()
         this.cam = null;    // Target used as the view-space reference
 
         // The accumulator node is only driven by our jit.anim.drive and reset every frame:
@@ -401,7 +413,9 @@ class Controller {
 
 	// (Re)builds the target from the `target` / `targettype` attributes, then the roles.
 	// No re-parenting: we just remember which nodes to write to.
-	apply() {
+	// keep_saved: keep the saved states of roles whose node doesn't change (targettype change, resync)
+	apply(keep_saved = false) {
+        if (!keep_saved) this.saved = { position: null, yaw: null, pitch: null };
         this.release();
         if (!target) {
             outlet(0, "control");
@@ -446,6 +460,64 @@ class Controller {
         if (this.roles.yaw === undefined) { this.roles.yaw = null; yaw_node = ""; }
         this.roles.pitch = resolve_role("pitch_node", pitch_node);
         if (this.roles.pitch === undefined) { this.roles.pitch = null; pitch_node = ""; }
+        for (const k in this.roles) this.save_role(k);
+    }
+
+    // Saves the world state of a role's node, unless it was already saved for that same node.
+    // Saved in world space, consistent with how yaw (around world up) and moves are applied.
+    save_role(role, force = false) {
+        const t = this.roles[role];
+        if (!t) return;
+        const saved = this.saved[role];
+        if (!force && saved && saved.node_name === t.node_name) return;
+        const W = t.world();
+        this.saved[role] = { node_name: t.node_name, pos: W.pos, quat: W.quat, heading: heading_angle(W.quat) };
+    }
+
+    // Saves the current state of all controlled roles, as if the target had just been set
+    save_state() {
+        for (const k in this.roles) this.save_role(k, true);
+    }
+
+    // The saved state of a role, if it is controlled and was saved for its current node
+    saved_for(role) {
+        const t = this.roles[role];
+        const saved = this.saved[role];
+        return t && saved && saved.node_name === t.node_name ? saved : null;
+    }
+
+    // Turns the yaw node around world up, back to its saved heading. Its pitch/roll are kept.
+    reset_yaw() {
+        const saved = this.saved_for("yaw");
+        if (!saved) return;
+        const t = this.roles.yaw;
+        let angle = saved.heading - heading_angle(t.world().quat);
+        angle = ((angle + 540) % 360) - 180; // shortest way
+        t.rotate([WORLD_UP.multNew(angle)]);
+    }
+
+    // Gives the pitch node back its saved pitch/roll, keeping its current heading.
+    // world quat = yaw(current heading - saved heading) * saved world quat
+    reset_pitch() {
+        const saved = this.saved_for("pitch");
+        if (!saved) return;
+        const t = this.roles.pitch;
+        const angle = heading_angle(t.world().quat) - saved.heading;
+        t.set_world_quat(anim_math.rotate_world(saved.quat, [WORLD_UP.multNew(angle)]));
+    }
+
+    reset_rotation() {
+        this.reset_yaw(); // yaw first: it may carry the pitch node along
+        this.reset_pitch();
+    }
+
+    // Moves the position node back to its saved world position
+    reset_position() {
+        const saved = this.saved_for("position");
+        if (!saved) return;
+        const t = this.roles.position;
+        const current = new FF_Vector(t.world().pos);
+        t.translate(new FF_Vector(saved.pos).subNew(current));
     }
 
     // The Target receiving a role's changes, or null if that role is not controlled
@@ -611,15 +683,13 @@ class Controller {
 		this.drive.ease = this.ease;
 	}
 
-    // Stop any ongoing motion, and reset what we control: the position node's local position,
-    // and the yaw/pitch nodes' local orientation (uncontrolled roles are left alone)
+    // Stop any ongoing motion, and bring every controlled role back to its saved state
 	reset() {
         this.drive.move(0, 0, 0);
         this.drive.turn(0, 0, 0);
         this.flush_accumulator();
-        if (this.role("position")) this.role("position").node.send("position", [0, 0, 0]);
-        if (this.role("yaw")) this.role("yaw").node.send("quat", [0, 0, 0, 1]);
-        if (this.role("pitch")) this.role("pitch").node.send("quat", [0, 0, 0, 1]);
+        this.reset_rotation(); // rotations first: they may move the position node
+        this.reset_position();
 	}
 
     // Re-resolve targets, e.g. after the user changed the @anim of the target or the camera
@@ -630,7 +700,7 @@ class Controller {
             this.cam = null;
             this.camera(name);
         }
-		if (target) this.apply();
+		if (target) this.apply(true);
     }
 
     set_show_bounds(v) {
@@ -718,7 +788,7 @@ function set_target(name) {
 
 function set_targettype(v) {
 	targettype = v > 0 ? 1 : 0;
-	if (world_bangs && target) ctlr.apply();
+	if (world_bangs && target) ctlr.apply(true);
 }
 
 // No argument: that role is not controlled anymore
@@ -778,8 +848,32 @@ function resync() {
 	ctlr.resync();
 }
 
+// Bring the target back to the state it had when it was set as target (or at the last save_state).
+// Only controlled roles are affected.
 function reset() {
 	ctlr.reset();
+}
+
+function reset_position() {
+	ctlr.reset_position();
+}
+
+function reset_yaw() {
+	ctlr.reset_yaw();
+}
+
+// Pitch and roll
+function reset_pitch() {
+	ctlr.reset_pitch();
+}
+
+function reset_rotation() {
+	ctlr.reset_rotation();
+}
+
+// Save the current state as the one reset* messages go back to
+function save_state() {
+	ctlr.save_state();
 }
 
 function move(x, y, z) {
@@ -903,6 +997,19 @@ function as_vec(v, fallback) {
     return out;
 }
 as_vec.local = 1;
+
+// Heading of an orientation: its rotation around world up, in degrees.
+// Taken from the right vector, which stays horizontal with yaw/pitch (no flip past vertical);
+// falls back to the view direction if the right vector is vertical (90 degrees roll).
+function heading_angle(quat) {
+    const right = anim_math.rotate_vector(quat, new FF_Vector(1, 0, 0));
+    if (Math.hypot(right.x, right.z) > 1e-4) {
+        return Math.atan2(-right.z, right.x) * 180 / Math.PI; // yaw(a) maps x to (cos a, 0, -sin a)
+    }
+    const forward = anim_math.rotate_vector(quat, new FF_Vector(0, 0, -1));
+    return Math.atan2(-forward.x, -forward.z) * 180 / Math.PI; // yaw(a) maps -z to (-sin a, 0, -cos a)
+}
+heading_angle.local = 1;
 
 // a * sa + b * sb + c * sc, for FF_Vectors a, b, c
 function combine(a, sa, b, sb, c, sc) {
