@@ -302,15 +302,24 @@ class Target {
         };
     }
 
-    // Moves the node by `delta` (FF_Vector), in world space
+    // Moves the node by `delta` (FF_Vector), in world space.
+    // Only the delta is converted to the parent's space and added to the local position:
+    // with an `anchor`, worldpos is not parent * position, so writing back a converted worldpos
+    // would add the anchor offset again on every call (the node drifts away).
     translate(delta) {
         const parent = this.refresh();
-        let pos = delta.addNew(as_vec(this.node.send("getworldpos"), [0, 0, 0])).toArray();
+        let d = delta.toArray();
         if (parent) {
-            pos = as_vec(parent.send("worldtolocal", pos), pos);
+            // Difference of two converted points: only the parent's linear part (rotation, scale) remains
+            const p0 = as_vec(parent.send("getworldpos"), [0, 0, 0]);
+            const p1 = [p0[0] + d[0], p0[1] + d[1], p0[2] + d[2]];
+            const l0 = as_vec(parent.send("worldtolocal", p0), p0);
+            const l1 = as_vec(parent.send("worldtolocal", p1), p1);
+            d = [l1[0] - l0[0], l1[1] - l0[1], l1[2] - l0[2]];
             parent.freepeer();
         }
-        this.node.send("position", pos);
+        const pos = as_vec(this.node.send("getposition"), [0, 0, 0]);
+        this.node.send("position", [pos[0] + d[0], pos[1] + d[1], pos[2] + d[2]]);
         this.node.send("update_node");
     }
 
