@@ -385,7 +385,8 @@ class Controller {
 		this.flymode = flymode == 1;
 		this.control_obj_type = ""; // 'cam' if the camera is the target, 'obj' otherwise
 
-        this.target = null; // Target being controlled (its own node is the "leaf" we read orientation from)
+        this.target = null; // Target being controlled
+        this.leaf = null;   // Deepest node among the target and the role nodes: orientation is read from it, see apply_roles(). Bounds stay on the target.
         this.roles = { position: null, yaw: null, pitch: null }; // Target receiving each role's changes (null: not controlled)
         this.saved = { position: null, yaw: null, pitch: null }; // State of each role's node when it was assigned, see save_role()
         this.cam = null;    // Target used as the view-space reference
@@ -413,6 +414,7 @@ class Controller {
         this.bounds = new JitterObject("jit.gl.mesh");
         this.bounds.drawto = drawto;
         this.bounds.draw_mode = "lines";
+        this.bounds.line_width = 2;
         this.bounds.vertex_matrix(this.cube_matrix.name);
         this.bounds.index_matrix(this.cube_indexes.name);
         this.bounds.enable = 0;
@@ -449,18 +451,30 @@ class Controller {
 	}
 
     // (Re)builds the role nodes from the position_node / yaw_node / pitch_node attributes.
-    // Empty: not controlled. Otherwise it must be the target's own node or one of its ancestors,
-    // if not it's reported and left uncontrolled.
+    // Empty: not controlled. Otherwise it must be the target's own node, one of its ancestors or
+    // one of its descendants, and all role nodes must lie on a single parent-child chain
+    // (e.g. position on a body node, rotation on a child "head" node). If not, it's reported
+    // and left uncontrolled.
+    // The deepest node of that chain becomes the leaf: orientation is read from it (bounds stay on the target).
     apply_roles() {
         this.free_roles();
         if (!this.target) return;
-        const chain = this.target.chain_names();
+        this.leaf = this.target;
+        let leaf_chain = this.target.chain_names();
         const resolve_role = (attr, value) => {
             if (!value) return null;
             const n = new Target(value);
-            if (n.valid && chain.includes(n.node_name)) return n;
-            if (n.valid) n.free();
-            error(`tc.fpcontrol: ${attr} ${value} is not ${target}'s node or one of its parents, not controlled\n`);
+            if (n.valid) {
+                if (leaf_chain.includes(n.node_name)) return n; // the leaf or one of its ancestors
+                const n_chain = n.chain_names();
+                if (n_chain.includes(this.leaf.node_name)) { // below the current leaf: deepest so far
+                    this.leaf = n;
+                    leaf_chain = n_chain;
+                    return n;
+                }
+                n.free();
+            }
+            error(`tc.fpcontrol: ${attr} ${value} is not on the same parent-child chain as ${target} and the other roles, not controlled\n`);
             return undefined;
         };
         this.roles.position = resolve_role("position_node", position_node);
@@ -539,6 +553,7 @@ class Controller {
             if (this.roles[k]) this.roles[k].free();
             this.roles[k] = null;
         }
+        this.leaf = this.target;
     }
 
     release() {
@@ -547,6 +562,7 @@ class Controller {
             this.target.free();
             this.target = null;
         }
+        this.leaf = null;
         this.set_bounds();
     }
 
@@ -592,7 +608,7 @@ class Controller {
 
         const moved = d_pos.length() > EPSILON || d_rot.length() > EPSILON;
         if (moved) {
-            const W = this.target.world(); // orientation always comes from the target's own node
+            const W = this.leaf.world(); // orientation comes from the deepest controlled node
             let rots;  // world-space rotations, applied in order: [role, FF_Vector axis * degrees]
             let delta; // world-space translation
 
@@ -605,7 +621,7 @@ class Controller {
                 } else {
                     // Pitch around horizontal right, roll around horizontal back, then yaw around world up.
                     // Pitching before yawing keeps the right axis exactly horizontal: no roll creeps in.
-                    const { right_h, back_h } = this.target.heading_axes(W.quat);
+                    const { right_h, back_h } = this.leaf.heading_axes(W.quat);
                     rots = [
                         ["pitch", right_h.multNew(d_rot.x)],
                         ["pitch", back_h.multNew(d_rot.z)],
@@ -619,22 +635,29 @@ class Controller {
                 const correction = this.role("pitch") ? this.relevel(predicted) : null;
                 if (correction) rots.push(["pitch", correction]);
 
-            } else if (controlmode == 0) {
-                // View space: axes come from the camera's horizontal heading.
-                let right_h = new FF_Vector(1, 0, 0), back_h = new FF_Vector(0, 0, 1);
-                if (this.cam) {
-                    ({ right_h, back_h } = this.cam.heading_axes(this.cam.world().quat));
-                }
-                rots = [["pitch", right_h.multNew(-d_rot.x)], ["yaw", WORLD_UP.multNew(-d_rot.y)]];
-                delta = combine(right_h, d_pos.x, WORLD_UP, d_pos.y, back_h, d_pos.z);
-
             } else {
-                // Object space: everything along the object's own axes.
-                // (rotating around a local axis == rotating around that axis expressed in world space)
-                const right = anim_math.rotate_vector(W.quat, new FF_Vector(1, 0, 0));
-                const up = anim_math.rotate_vector(W.quat, new FF_Vector(0, 1, 0));
-                rots = [["pitch", right.multNew(-d_rot.x)], ["yaw", up.multNew(-d_rot.y)]];
-                delta = anim_math.rotate_vector(W.quat, d_pos);
+                // Objects are turned "by their body": the side facing the viewer follows the stick.
+                // Lights are aimed instead (like the camera): where they point follows the stick,
+                // which is the opposite rotation since they usually point away from the viewer.
+                // TODO: make this a generic option (e.g. an `aim` attribute) instead of a class exception.
+                const s = this.target.cls === "jit_gl_light" ? 1 : -1;
+                if (controlmode == 0) {
+                    // View space: axes come from the camera's horizontal heading.
+                    let right_h = new FF_Vector(1, 0, 0), back_h = new FF_Vector(0, 0, 1);
+                    if (this.cam) {
+                        ({ right_h, back_h } = this.cam.heading_axes(this.cam.world().quat));
+                    }
+                    rots = [["pitch", right_h.multNew(s * d_rot.x)], ["yaw", WORLD_UP.multNew(s * d_rot.y)]];
+                    delta = combine(right_h, d_pos.x, WORLD_UP, d_pos.y, back_h, d_pos.z);
+
+                } else {
+                    // Object space: everything along the object's own axes.
+                    // (rotating around a local axis == rotating around that axis expressed in world space)
+                    const right = anim_math.rotate_vector(W.quat, new FF_Vector(1, 0, 0));
+                    const up = anim_math.rotate_vector(W.quat, new FF_Vector(0, 1, 0));
+                    rots = [["pitch", right.multNew(s * d_rot.x)], ["yaw", up.multNew(s * d_rot.y)]];
+                    delta = anim_math.rotate_vector(W.quat, d_pos);
+                }
             }
 
             // A world-space change applied to any ancestor is passed on as-is to the target,
@@ -727,6 +750,7 @@ class Controller {
         }
     }
 
+    // Bounds stay on the target (the object given to `control`), even if a role node is deeper
     update_bounds() {
         if (!this.bounds.enable || !this.target) return;
         const W = this.target.world();
@@ -736,8 +760,8 @@ class Controller {
     }
 
     world_transform() {
-        if (!this.target) return null;
-        const W = this.target.world();
+        if (!this.leaf) return null;
+        const W = this.leaf.world();
         this.dummy_node.position = W.pos;
         this.dummy_node.quat = W.quat;
         this.dummy_node.scale = W.scale;

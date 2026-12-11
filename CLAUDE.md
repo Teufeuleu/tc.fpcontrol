@@ -40,13 +40,19 @@ Max 9 package (min 9.1.4): first-person control of jit.gl cameras / objects / ji
   `rotate_world(quat, rotvecs)` (sets `rotate`, then `localtoworld_quat`, i.e. pre-multiplies).
 - **Roles**: `position`, `yaw`, `pitch`, each bound to a node name (attributes `position_node`, `yaw_node`,
   `pitch_node`); empty = channel not controlled. Supports rigs (e.g. body node for position+yaw, head node for pitch).
-  Roles must be in the target's parent chain (`chain_names()`), otherwise error + attribute reset to "".
+  Role nodes must be the target, an ancestor or a descendant of it, all on a single parent-child chain (e.g. position on
+  a body, rotation on a child node); otherwise error + attribute reset to "". The deepest node of that chain is the
+  `leaf` (`Controller.leaf`): orientation (object-space axes, camera heading) and `bang` output are read from it.
+  Bounds stay on the target itself.
   Changes are applied in world space per role node (`Target.translate`, `Target.rotate`); uncontrolled roles are skipped.
 - **Axes**:
   - Camera walk mode: rotations `[pitch around right_h, roll around back_h, yaw around WORLD_UP]`, pitch applied
     before yaw (avoids roll); translation on horizontal axes (`heading_axes`).
   - Camera fly mode: pitch around actual right vector then yaw around up; translation = `rotate_vector(quat, d_pos)`.
   - Objects, View space (`controlmode` 0): axes from the camera heading. Object space (1): object's own local axes.
+  - Objects turn "by their body" (rotation sign inverted vs camera: the side facing the viewer follows the stick).
+    Exception: a `jit.gl.light` target (class `jit_gl_light`, i.e. controlled by the light's name, not its anim node's)
+    is aimed like the camera (not inverted), since lights point away from the viewer. TODO: generic `aim` attribute.
 - **relevel()**: cancels float32 roll drift around the forward axis (always in fly mode, in walk mode only if
   |right.y| < 0.01; only if the pitch role is controlled). Without it roll drifts ~7e-4 after 20k frames.
 - **Saved states / reset**: per role, in world space (`{node_name, pos, quat, heading}`), saved when the target is set
