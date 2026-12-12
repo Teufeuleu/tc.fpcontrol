@@ -7,8 +7,16 @@ Max 9 package (min 9.1.4): first-person control of jit.gl cameras / objects / ji
 
 - `javascript/tc.controller.js` — the main object, runs in Max's **[v8]** (not Node). `init/tc.jit.anim.control_init.txt`
   aliases it as `[tc.fpcontrol]`. The header comment ("HOW IT WORKS") is the reference for the design.
-- `patchers/gamepad.drive.maxpat` — gamepad → move/turn messages.
-- `javascript/tc.gamepad.helper.js` — currently unused, ignore it.
+- `javascript/tc.gamepad.drive.js` — `[tc.gamepad.drive]` (define in the init file): gamepad / generic stick inputs →
+  mapped messages (`@lstick_map @rstick_map @triggers_map @shoulders_map`: `<message> <axes>` | `none`; inputs are the
+  messages `lstick x y`, `rstick`, `triggers`, `shoulders`), prefs, dict `dictionary` / `read` / `export` / `dump`.
+  An attribute message without argument restores its default. Internal functions and setters are `.local = 1`.
+  Help `help/tc.gamepad.drive.maxhelp`, ref `docs/tc.gamepad.drive.maxref.xml`, mapping configs (not "presets":
+  confusing with pattrstorage) `misc/tc.gamepad.drive.*.json` (`misc` is not in Max's search path: `read` falls back to it).
+  `[gamepad]` stick Y is positive up; `move z` positive is backward.
+- `patchers/gamepad.drive.maxpat` — former gen abstraction, kept as the reference for
+  `patchers/gamepad.drive.bench.maxpat` + `javascript/tc.gamepad.bench.js` (verify / run / check_configs / `t <msg>`;
+  insert it in debug.maxpat with `script newdefault benchbox 900 650 gamepad.drive.bench` + connect to `bridge`).
 - `javascript/tc.debug.bridge.js` + `patchers/debug.maxpat` — debug/test harness (see Testing).
 - `help/tc.fpcontrol.maxhelp` — help patch. `README.md` — user docs (partly outdated: still describes the
   old node-swapping approach).
@@ -91,7 +99,8 @@ curl -s localhost:7474/log                                                      
 ```
 
 Scene varnames: `cam` (0 2 12), `torus` (3 0 0), `grp` anim node (−3 0 0, yaw 45) with `cube`, `node` (0 −1 −3)
-with `sph`, `plane`, rigs `rig_pos` (0 0 −6) → `rig_rot` → `rigobj`, and `body` (6 2 6) → `head`.
+with `sph`, `plane`, and `parent` anim node (0 0 −6, yaw 30) → children `child_a` (−1.5 0 0, gridshape `cone_a`) and
+`child_b` (1.5 0 0, gridshape `cyl_b`). Gamepad: `[gamepad]` → `[tc.gamepad.drive @deadzone 0.15]` (varname `drive`) → `ctl`.
 
 To test deterministically, bypass the drive: write the accumulator and call `update()` yourself, e.g.
 `ctlr.acc_node.rotate = [angle_deg, ax, ay, az]; ctlr.acc_node.position = [x, y, z]; ctlr.update()`.

@@ -1,0 +1,201 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes'?>
+
+<c74object name='tc.gamepad.drive' category='tc.fpcontrol, Jitter, Interaction'>
+
+	<digest>
+		Map gamepad sticks, triggers and shoulder buttons to drive messages
+	</digest>
+	<description>
+		Turns <o>gamepad</o> sticks, triggers and shoulder buttons into <m>move</m> / <m>turn</m> messages for <o>tc.fpcontrol</o> or <o>jit.anim.drive</o>, or into any message you choose.
+		Each control is mapped to a message name and output axes. Mapping and preferences can be loaded and saved as dictionaries.
+	</description>
+
+
+	<!--METADATA-->
+
+	<metadatalist>
+		<metadata name='author'>Théophile Clet</metadata>
+		<metadata name='tag'>tc.fpcontrol</metadata>
+		<metadata name='tag'>gamepad</metadata>
+		<metadata name='tag'>jit.anim.drive</metadata>
+		<metadata name='tag'>v8</metadata>
+	</metadatalist>
+
+
+	<!--INLETS-->
+
+	<inletlist>
+		<inlet id='0' type='message'>
+			<digest>gamepad messages, generic inputs, dictionary, read, export, dump</digest>
+			<description>Connect a <o>gamepad</o> object, or send the generic input messages.</description>
+		</inlet>
+	</inletlist>
+
+
+	<!--OUTLETS-->
+
+	<outletlist>
+		<outlet id='0' type='message'>
+			<digest>Mapped messages (move and turn by default)</digest>
+			<description>One message per message name used in the mapping, sent only when its value changes.</description>
+		</outlet>
+		<outlet id='1' type='message'>
+			<digest>Unused input messages</digest>
+			<description>Buttons, d-pad, sensors, inputs of unmapped controls, and stick clicks when the stick has no boost.</description>
+		</outlet>
+		<outlet id='2' type='message'>
+			<digest>dictionary: mapping and preferences</digest>
+			<description>On <m>bang</m> or <m>dump</m>, a dictionary with every attribute of the object.</description>
+		</outlet>
+	</outletlist>
+
+
+	<!--MESSAGES-->
+
+	<methodlist>
+		<method name="axis_left_x">
+			<digest>Gamepad input</digest>
+			<description>
+				The <o>gamepad</o> messages <m>axis_left_x</m>, <m>axis_left_y</m>, <m>axis_right_x</m>, <m>axis_right_y</m>,
+				<m>axis_left_trigger</m>, <m>axis_right_trigger</m>, <m>button_left_shoulder</m>, <m>button_right_shoulder</m>,
+				<m>button_left_stick</m> and <m>button_right_stick</m> are used. Every other message goes out the second outlet.
+			</description>
+		</method>
+		<method name="lstick">
+			<arglist>
+				<arg name="x" type="float" />
+				<arg name="y" type="float" />
+			</arglist>
+			<digest>Generic stick input</digest>
+			<description>
+				<m>lstick</m>, <m>rstick</m>, <m>triggers</m> and <m>shoulders</m> are generic inputs, for controllers other than <o>gamepad</o> (OSC, MIDI...):
+				<m>lstick x y</m> and <m>rstick x y</m> in the range -1 to 1 (Y positive up, as <o>gamepad</o>),
+				<m>triggers left right</m> in the range 0 to 1, <m>shoulders left right</m> with 0 or 1.
+			</description>
+		</method>
+		<method name="lclick">
+			<arglist>
+				<arg name="state" type="int" />
+			</arglist>
+			<digest>Generic stick click input</digest>
+			<description><m>lclick</m> and <m>rclick</m> followed by 1 or 0: stick click pressed or released (boost).</description>
+		</method>
+		<method name="bang">
+			<digest>Output the current settings</digest>
+			<description>Same as <m>dump</m>.</description>
+		</method>
+		<method name="dump">
+			<digest>Output the current settings</digest>
+			<description>Outputs a dictionary with the mapping and the preferences from the third outlet.</description>
+		</method>
+		<method name="dictionary">
+			<arglist>
+				<arg name="name" type="symbol" />
+			</arglist>
+			<digest>Load settings from a dictionary</digest>
+			<description>
+				Applies the keys found in the dictionary. Keys are attribute names, all optional: a dictionary with only mapping keys changes the mapping and keeps the preferences.
+				Mapping values are lists of symbols (<m>["move", "x", "-z"]</m>) or a single string (<m>"move x -z"</m>).
+				Unknown keys are reported in the Max Console. If the mapping is invalid, none of it is loaded.
+			</description>
+		</method>
+		<method name="read">
+			<arglist>
+				<arg name="file" type="symbol" optional="1" />
+			</arglist>
+			<digest>Load settings from a JSON file</digest>
+			<description>
+				Same as <m>dictionary</m>, from a JSON file. Without argument, a dialog opens.
+				The package comes with mapping configs: <m>tc.gamepad.drive.firstperson.json</m> (the default mapping) and <m>tc.gamepad.drive.thirdperson.json</m>.
+			</description>
+		</method>
+		<method name="export">
+			<arglist>
+				<arg name="file" type="symbol" optional="1" />
+				<arg name="subset" type="symbol" optional="1" />
+			</arglist>
+			<digest>Save settings to a JSON file</digest>
+			<description>
+				Writes the settings to a JSON file. Without file name, a dialog opens.
+				An optional last argument restricts what is written: <m>mapping</m> (the four mapping attributes, to make a mapping config) or <m>prefs</m> (everything else).
+			</description>
+		</method>
+	</methodlist>
+
+
+	<!--ATTRIBUTES-->
+
+	<attributelist>
+		<attribute name='lstick_map' get='1' set='1' type='atom' size='3'>
+			<digest>Left stick mapping</digest>
+			<description>
+				<m>message axisX axisY</m>, or <m>none</m>. The stick X and Y values are written into the components of <m>message</m> given by the two axes:
+				<m>x</m>, <m>y</m>, <m>z</m> (negated with <m>-x</m>, <m>-y</m>, <m>-z</m>) for a 3-value message,
+				<m>v</m> or <m>-v</m> for a single value message, <m>_</m> to leave a stick axis unused.
+				Controls sharing a message name are summed into one message. A message name is either a 3-value or a single value message, not both.
+				Default: <m>move x -z</m>. A <m>none</m> control passes its input messages through the second outlet.
+				Like every attribute of this object, the message without argument (<m>lstick_map</m>) sets it back to its default.
+			</description>
+		</attribute>
+		<attribute name='rstick_map' get='1' set='1' type='atom' size='3'>
+			<digest>Right stick mapping</digest>
+			<description>Same as <at>lstick_map</at>, for the right stick. Default: <m>turn -y x</m> (stick X to yaw, stick Y to pitch).</description>
+		</attribute>
+		<attribute name='triggers_map' get='1' set='1' type='atom' size='2'>
+			<digest>Triggers mapping</digest>
+			<description>
+				<m>message [axis]</m>, or <m>none</m>. The triggers make a single value: the most pressed trigger wins, the left one negative, the right one positive.
+				Without axis, the output is a single value message (<m>triggers_map zoom</m> outputs <m>zoom 0.3</m>).
+				Default: <m>move y</m> (elevation).
+			</description>
+		</attribute>
+		<attribute name='shoulders_map' get='1' set='1' type='atom' size='2'>
+			<digest>Shoulder buttons mapping</digest>
+			<description>Same as <at>triggers_map</at>, for the shoulder buttons (0 or 1 each, times <at>shoulder_sensitivity</at>). Default: <m>none</m>.</description>
+		</attribute>
+		<attribute name='deadzone' get='1' set='1' type='float' size='2'>
+			<digest>Stick dead zones</digest>
+			<description>Scaled radial dead zone of each stick, from 0 to 1: the stick magnitude below it is ignored, the rest is rescaled to 0-1. One value sets both sticks, two values set left and right. Default: 0.</description>
+		</attribute>
+		<attribute name='stick_sensitivity' get='1' set='1' type='float' size='2'>
+			<digest>Stick sensitivity</digest>
+			<description>Multiplier of each stick output. One value sets both sticks, two values set left and right. Default: 0.4 3 (suits <m>move</m> on the left stick and <m>turn</m> on the right one).</description>
+		</attribute>
+		<attribute name='trigger_sensitivity' get='1' set='1' type='float' size='2'>
+			<digest>Trigger sensitivity</digest>
+			<description>Multiplier of each trigger. One value sets both, two values set left and right. Default: 0.4 (same speed as the left stick by default).</description>
+		</attribute>
+		<attribute name='shoulder_sensitivity' get='1' set='1' type='float' size='2'>
+			<digest>Shoulder buttons sensitivity</digest>
+			<description>Value of each shoulder button when pressed. One value sets both, two values set left and right. Default: 1.</description>
+		</attribute>
+		<attribute name='curve' get='1' set='1' type='float' size='2'>
+			<digest>Stick response curve</digest>
+			<description>Exponent applied to the stick magnitude after the dead zone: 1 is linear, above 1 gives finer control near the center. One value sets both sticks, two values set left and right. Default: 1.</description>
+		</attribute>
+		<attribute name='boost' get='1' set='1' type='float' size='2'>
+			<digest>Boost while the stick is clicked</digest>
+			<description>Multiplier applied to a stick while it is clicked (e.g. sprint). With 1, the stick click is not used and goes out the second outlet. One value sets both sticks, two values set left and right. Default: 1.</description>
+		</attribute>
+		<attribute name='invert_look' get='1' set='1' type='int' size='1'>
+			<digest>Invert look</digest>
+			<description>Inverts the Y input of the right stick (whatever it is mapped to), like the "invert Y" setting of games. Default: 0.</description>
+		</attribute>
+		<attribute name='layout' get='1' set='1' type='int' size='1'>
+			<digest>Stick layout</digest>
+			<description>0 (default) or 1 (southpaw): swaps the left and right sticks, including stick clicks, before anything else. All the per-stick settings then follow the swapped role. Accepts the symbols <m>default</m> and <m>southpaw</m>.</description>
+		</attribute>
+	</attributelist>
+
+
+	<!--SEEALSO-->
+
+	<seealsolist>
+		<seealso name='gamepad' />
+		<seealso name='tc.fpcontrol' />
+		<seealso name='jit.anim.drive' />
+		<seealso name='hid' />
+		<seealso name='dict' />
+	</seealsolist>
+
+</c74object>

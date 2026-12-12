@@ -1,1 +1,2 @@
 max define tc.fpcontrol v8 @filename tc.controller.js;
+max define tc.gamepad.drive v8 @filename tc.gamepad.drive.js;

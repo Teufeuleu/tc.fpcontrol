@@ -1,0 +1,6 @@
+{
+	"lstick_map" : [ "move", "x", "-z" ],
+	"rstick_map" : [ "turn", "-y", "x" ],
+	"triggers_map" : [ "move", "y" ],
+	"shoulders_map" : [ "none" ]
+}
