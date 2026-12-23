@@ -106,7 +106,7 @@
 			<digest>Load settings from a JSON file</digest>
 			<description>
 				Same as <m>dictionary</m>, from a JSON file. Without argument, a dialog opens.
-				The package comes with mapping configs: <m>tc.gamepad.drive.firstperson.json</m> (the default mapping) and <m>tc.gamepad.drive.thirdperson.json</m>.
+				The package comes with mapping configs: <m>tc.gamepad.drive.firstperson.json</m> (the default mapping) and <m>tc.gamepad.drive.thirdperson.json</m> (left stick: <m>move</m>, right stick: <m>camera_turn</m>, triggers: <m>camera_move</m>, for a <o>tc.fpcontrol</o> with <at>camera_mode</at> 1).
 			</description>
 		</method>
 		<method name="export">

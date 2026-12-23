@@ -34,8 +34,9 @@ Max 9 package (min 9.1.4): first-person control of jit.gl cameras / objects / ji
 
 ## Architecture (tc.controller.js)
 
-- **Input path**: `[jit.anim.drive]` drives a private accumulator node `fp_acc_node_<instance>` (movemode/turnmode
-  `parent`). Each frame `Controller.flush_accumulator()` reads its `position` and `rotate` (angle-axis, degrees), resets
+- **Input path** (`class InputChannel`): a `jit.anim.drive` drives a private accumulator node (movemode/turnmode
+  `parent`). Two channels: `ctlr.input` (`fp_acc_node_<instance>`, move / turn) and `ctlr.cam_input`
+  (`fp_cam_acc_node_<instance>`, camera_move / camera_turn). Each frame `InputChannel.flush()` reads its `position` and `rotate` (angle-axis, degrees), resets
   it, and `Controller.update()` applies the delta to the target. This keeps the drive's easing/speed/units.
 - **Frame hook**: a JitterListener on the context root (`set_root` / `ctx_callback`). `update()` runs only for the first
   event name seen (`frame_event`, in practice "swap"), otherwise updates are doubled/stale. The first frame sets
@@ -63,6 +64,15 @@ Max 9 package (min 9.1.4): first-person control of jit.gl cameras / objects / ji
   - Objects turn "by their body" (rotation sign inverted vs camera: the side facing the viewer follows the stick).
     Exception: a `jit.gl.light` target (class `jit_gl_light`, i.e. controlled by the light's name, not its anim node's)
     is aimed like the camera (not inverted), since lights point away from the viewer. TODO: generic `aim` attribute.
+- **Second channel (camera)**: `update()` moves the target (`move_target`), then the camera (`move_camera`), so that an
+  orbiting camera follows within the same frame. `steer()` is the walk/fly maths shared by a camera target and the free
+  camera. If the camera is the target (type Camera), both inputs are summed.
+  - `camera_mode` 1 (Orbit): `follow()` translates the camera by what the target moved, whatever moved it, tracked in the
+    space of the closest node carrying both (`this.pivot`; otherwise a camera carried by the rig would move twice).
+    `orbit()` gives the same rotation to the camera's offset and orientation: framing is kept without locklook. Pitch and
+    elevation limited to ±85°. Falls back to Free without target or if the target is a descendant of the camera.
+  - `stop_follow()` must be called whenever tracking has to restart (target, camera or mode change), or the camera jumps.
+  - `cam_saved` (`reset_camera`): world pose + offset from the target, the offset being used when orbiting.
 - **relevel()**: cancels float32 roll drift around the forward axis (always in fly mode, in walk mode only if
   |right.y| < 0.01; only if the pitch role is controlled). Without it roll drifts ~7e-4 after 20k frames.
 - **Saved states / reset**: per role, in world space (`{node_name, pos, quat, heading}`), saved when the target is set
@@ -80,11 +90,13 @@ Max 9 package (min 9.1.4): first-person control of jit.gl cameras / objects / ji
   `targettype` attribute: 0 Object, 1 Camera.
 - `position_node`, `yaw_node`, `pitch_node` `[name]` — no argument releases the role. `rotation_node [name]` sets
   yaw+pitch. Before the first frame, box-set role attributes win over the target's defaults.
+- `camera_move x y z`, `camera_turn x y z` — same as move / turn for the `camera` object, see `camera_mode`
+  (0 Free, 1 Orbit). `reset_camera` — `reset` leaves the camera alone.
 - `reset`, `reset_position`, `reset_yaw`, `reset_pitch`, `reset_rotation`, `save_state` (current pose becomes the
   reset point).
 - `move x y z`, `turn x y z`, `elev v`, `anim_move`, `anim_turn`, `controllable` (lists controllable objects), `resync`,
   `bang` (outputs target world transform).
-- Attributes: `ease`, `camera`, `flymode`, `controlmode`, `show_bounds`, `debug`.
+- Attributes: `ease`, `camera`, `camera_mode`, `flymode`, `controlmode`, `show_bounds`, `debug`.
 - `dbg_eval <id> <code>` — eval inside the v8 object, only when `@debug 1`; replies `dbg_result <id> <json>`.
 
 ## Testing
@@ -105,7 +117,8 @@ with `sph`, `plane`, and `parent` anim node (0 0 −6, yaw 30) → children `chi
 `child_b` (1.5 0 0, gridshape `cyl_b`). Gamepad: `[gamepad]` → `[tc.gamepad.drive @deadzone 0.15]` (varname `drive`) → `ctl`.
 
 To test deterministically, bypass the drive: write the accumulator and call `update()` yourself, e.g.
-`ctlr.acc_node.rotate = [angle_deg, ax, ay, az]; ctlr.acc_node.position = [x, y, z]; ctlr.update()`.
+`ctlr.input.node.rotate = [angle_deg, ax, ay, az]; ctlr.input.node.position = [x, y, z]; ctlr.update()`
+(`ctlr.cam_input` for the camera).
 
 After editing tc.controller.js, autowatch reloads the script, but **box attributes are not re-applied** (e.g. `@camera`,
 `@debug`). Restore the needed state by sending messages, e.g.:
@@ -123,4 +136,6 @@ ask the user to open it.
 
 - A box attribute with no value (e.g. `@pitch_node`) isn't applied by Max, so a box can't start with a role
   released. Proposed: accept a `none` keyword. Not decided.
+- `locklook` updates the camera's anim node quat (tested), but re-aims by the shortest rotation, which tilts the horizon:
+  `move_camera` levels a locklooked camera when it orbits or receives input (not when it's only used as the view).
 - Saved states are world space: if something else moves a parent, `reset` returns to the saved world pose.

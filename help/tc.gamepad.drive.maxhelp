@@ -1105,7 +1105,7 @@
                                     "numinlets": 1,
                                     "numoutlets": 0,
                                     "patching_rect": [ 10.0, 80.0, 740.0, 21.0 ],
-                                    "text": "Third person: two message names, two receivers"
+                                    "text": "Third person: one stick for the player, the other for the camera"
                                 }
                             },
                             {
@@ -1116,7 +1116,7 @@
                                     "numinlets": 1,
                                     "numoutlets": 0,
                                     "patching_rect": [ 10.0, 106.0, 530.0, 94.0 ],
-                                    "text": "In a third-person view, the left stick moves the player and the right stick moves the camera around it (the camera keeps looking at the player, e.g. jit.gl.camera @lookat, so it orbits).\nMap the right stick and the triggers to another message name, camera, and the object outputs two messages: move for the player, camera for the camera. Route them to two [tc.fpcontrol] objects (or [jit.anim.drive]), turning camera back into move for the second one."
+                                    "text": "In a third-person view, the left stick moves the player and the right stick turns the camera around it.\nMap the right stick to camera_turn and the triggers to camera_move, and connect the object to a single [tc.fpcontrol @camera_mode 1]: move controls its target, camera_turn and camera_move the object given by its camera attribute."
                                 }
                             },
                             {
@@ -1170,12 +1170,12 @@
                                     "numinlets": 1,
                                     "numoutlets": 3,
                                     "outlettype": [ "", "", "" ],
-                                    "patching_rect": [ 10.0, 319.0, 409.0, 23.0 ],
+                                    "patching_rect": [ 10.0, 319.0, 470.0, 23.0 ],
                                     "saved_object_attributes": {
                                         "embed": 0,
                                         "parameter_enable": 0
                                     },
-                                    "text": "tc.gamepad.drive @rstick_map camera x y @triggers_map camera -z",
+                                    "text": "tc.gamepad.drive @rstick_map camera_turn -y x @triggers_map camera_move -z",
                                     "textfile": {
                                         "filename": "tc.gamepad.drive.js",
                                         "flags": 0,
@@ -1192,29 +1192,29 @@
                                     "numinlets": 1,
                                     "numoutlets": 0,
                                     "patching_rect": [ 10.0, 349.0, 521.0, 36.0 ],
-                                    "text": "rstick_map camera x y: stick X moves the camera sideways, stick Y up / down.\ntriggers_map camera -z: the right trigger moves the camera closer (-z), the left one away."
+                                    "text": "rstick_map camera_turn -y x: same axes as turn, for the camera.\ntriggers_map camera_move -z: the right trigger moves the camera closer (-z), the left one away."
                                 }
                             },
                             {
                                 "box": {
                                     "id": "obj-10",
                                     "maxclass": "newobj",
-                                    "numinlets": 3,
-                                    "numoutlets": 3,
-                                    "outlettype": [ "", "", "" ],
-                                    "patching_rect": [ 10.0, 399.0, 120.0, 23.0 ],
-                                    "text": "route move camera"
+                                    "numinlets": 4,
+                                    "numoutlets": 4,
+                                    "outlettype": [ "", "", "", "" ],
+                                    "patching_rect": [ 10.0, 399.0, 520.0, 23.0 ],
+                                    "text": "route move camera_turn camera_move"
                                 }
                             },
                             {
                                 "box": {
                                     "id": "obj-11",
-                                    "maxclass": "newobj",
-                                    "numinlets": 1,
+                                    "maxclass": "message",
+                                    "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 250.0, 434.0, 92.0, 23.0 ],
-                                    "text": "prepend move"
+                                    "patching_rect": [ 490.0, 469.0, 220.0, 23.0 ],
+                                    "text": "0 0 0"
                                 }
                             },
                             {
@@ -1236,7 +1236,7 @@
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
                                     "patching_rect": [ 250.0, 469.0, 220.0, 23.0 ],
-                                    "text": "move 0 0.000092 0"
+                                    "text": "0 0 0"
                                 }
                             },
                             {
@@ -1246,7 +1246,7 @@
                                     "numinlets": 1,
                                     "numoutlets": 0,
                                     "patching_rect": [ 10.0, 494.0, 230.0, 21.0 ],
-                                    "text": "to [tc.fpcontrol] controlling the player"
+                                    "text": "move: the target (player)"
                                 }
                             },
                             {
@@ -1256,27 +1256,25 @@
                                     "numinlets": 1,
                                     "numoutlets": 0,
                                     "patching_rect": [ 250.0, 494.0, 230.0, 21.0 ],
-                                    "text": "to [tc.fpcontrol] controlling the camera"
+                                    "text": "camera_turn: around the target"
+                                }
+                            },
+                            {
+                                "box": {
+                                    "id": "obj-16",
+                                    "maxclass": "comment",
+                                    "numinlets": 1,
+                                    "numoutlets": 0,
+                                    "patching_rect": [ 490.0, 494.0, 230.0, 21.0 ],
+                                    "text": "camera_move: distance"
                                 }
                             }
                         ],
                         "lines": [
                             {
                                 "patchline": {
-                                    "destination": [ "obj-11", 0 ],
-                                    "source": [ "obj-10", 1 ]
-                                }
-                            },
-                            {
-                                "patchline": {
                                     "destination": [ "obj-12", 1 ],
                                     "source": [ "obj-10", 0 ]
-                                }
-                            },
-                            {
-                                "patchline": {
-                                    "destination": [ "obj-13", 1 ],
-                                    "source": [ "obj-11", 0 ]
                                 }
                             },
                             {
@@ -1301,6 +1299,18 @@
                                 "patchline": {
                                     "destination": [ "obj-10", 0 ],
                                     "source": [ "obj-8", 0 ]
+                                }
+                            },
+                            {
+                                "patchline": {
+                                    "destination": [ "obj-13", 1 ],
+                                    "source": [ "obj-10", 1 ]
+                                }
+                            },
+                            {
+                                "patchline": {
+                                    "destination": [ "obj-11", 1 ],
+                                    "source": [ "obj-10", 2 ]
                                 }
                             }
                         ]

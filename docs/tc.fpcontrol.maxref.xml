@@ -94,6 +94,29 @@
 			<digest>Set the elevation speed</digest>
 			<description>Same as <m>move 0 speed 0</m>.</description>
 		</method>
+		<method name="camera_move">
+			<arglist>
+				<arg name="x" type="float" />
+				<arg name="y" type="float" />
+				<arg name="z" type="float" />
+			</arglist>
+			<digest>Set the moving speed of the camera</digest>
+			<description>
+				Same as <m>move</m>, for the object given by <at>camera</at>, while <m>move</m> controls the target. In Free <at>camera_mode</at>, the camera moves like a controlled camera, see <at>flymode</at>.
+				In Orbit mode, Z changes the distance to the target (negative Z moves closer), X and Y shift the camera along its own right and up axes.
+			</description>
+		</method>
+		<method name="camera_turn">
+			<arglist>
+				<arg name="x" type="float" />
+				<arg name="y" type="float" />
+				<arg name="z" type="float" />
+			</arglist>
+			<digest>Set the turning speed of the camera</digest>
+			<description>
+				Same as <m>turn</m>, for the object given by <at>camera</at>. In Orbit <at>camera_mode</at>, the camera turns around the target, which stays at the same place on screen, and Z is ignored.
+			</description>
+		</method>
 		<method name="anim_move">
 			<arglist>
 				<arg name="x" type="float" />
@@ -135,9 +158,13 @@
 			<digest>Back to the saved position</digest>
 			<description>Same as <m>reset</m>, for the position only. <m>reset_yaw</m>, <m>reset_pitch</m> (pitch and roll) and <m>reset_rotation</m> (both) do the same for the rotation.</description>
 		</method>
+		<method name="reset_camera">
+			<digest>Camera back to its saved pose</digest>
+			<description>Stops the motion of the camera and brings it back to the pose saved when the camera or the target was set (or at the last <m>save_state</m>). In Orbit <at>camera_mode</at>, its position is relative to the current position of the target. <m>reset</m> doesn't reset the camera, unless it is the target.</description>
+		</method>
 		<method name="save_state">
 			<digest>Save the current pose</digest>
-			<description>The current pose becomes the one <m>reset</m> goes back to.</description>
+			<description>The current pose becomes the one <m>reset</m> goes back to, and the current pose of the camera the one <m>reset_camera</m> goes back to.</description>
 		</method>
 		<method name="controllable">
 			<digest>List controllable objects</digest>
@@ -158,8 +185,16 @@
 
 	<attributelist>
 		<attribute name='camera' get='1' set='1' type='symbol' size='1'>
-			<digest>View for objects</digest>
-			<description>Name of the <o>jit.gl.camera</o> (or <o>jit.anim.node</o>) whose view gives the axes used to move objects in view space. Without it, world axes are used.</description>
+			<digest>View for objects, controlled by camera_move and camera_turn</digest>
+			<description>Name of the <o>jit.gl.camera</o> (or <o>jit.anim.node</o>) whose view gives the axes used to move objects in view space. Without it, world axes are used. It is also what <m>camera_move</m> and <m>camera_turn</m> control.</description>
+		</attribute>
+		<attribute name='camera_mode' get='1' set='1' type='int' size='1'>
+			<digest>Free or orbiting camera</digest>
+			<description>
+				What <m>camera_move</m> and <m>camera_turn</m> do. 0 (Free, default): the camera moves and turns on its own. 1 (Orbit): it follows the target and turns around it, for a third-person view.
+				When orbiting, the camera keeps its framing: point it at the target first. It follows the position of the target, not its rotation, and doesn't go over the top or under the bottom.
+				Without target, or if the target is attached to the camera, Orbit is the same as Free.
+			</description>
 		</attribute>
 		<attribute name='target' get='1' set='1' type='symbol' size='1'>
 			<digest>Controlled object</digest>
@@ -195,7 +230,7 @@
 		</attribute>
 		<attribute name='ease' get='1' set='1' type='float' size='1'>
 			<digest>Easing</digest>
-			<description>Easing of the internal <o>jit.anim.drive</o>: 0 for none, higher values for a smoother start and stop. Default: 0.1.</description>
+			<description>Easing of the internal <o>jit.anim.drive</o> objects (target and camera): 0 for none, higher values for a smoother start and stop. Default: 0.1.</description>
 		</attribute>
 		<attribute name='show_bounds' get='1' set='1' type='int' size='1'>
 			<digest>Show the controlled object</digest>

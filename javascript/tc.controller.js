@@ -29,6 +29,10 @@ The target is never re-parented. Instead:
   using axes computed from the *current* orientation of the target (or of the camera).
 - The result is written back to the target in its parent's space.
 
+The camera (`camera` attribute) has its own input, camera_move / camera_turn, with its own drive and
+accumulator (see InputChannel), so one stick can move the target and another one the camera.
+With `camera_mode` 1 (Orbit), the camera follows the target and turns around it (third-person view).
+
 All the rotation / parent-space maths is delegated to jit.anim.node itself (localtoworld,
 localtoworld_quat, worldtolocal, worldtolocal_quat, rotate), plain vector maths to FF_Vector.
 
@@ -121,6 +125,19 @@ declareattribute({
 	type: "string",
 });
 
+// What camera_move / camera_turn do. Free: the camera moves and turns on its own.
+// Orbit: it follows the target and turns around it.
+const CAMERA_MODES = ["Free", "Orbit"];
+var camera_mode = 0;
+declareattribute({
+	name: "camera_mode",
+	setter: "set_camera_mode",
+	style: "enumindex",
+	enumvals: CAMERA_MODES,
+	label: "Camera Mode",
+	default: 0,
+});
+
 var flymode = 0;
 declareattribute({
 	name: "flymode",
@@ -179,6 +196,8 @@ const ANIMABLE_GL_OBJECTS = [
 
 const WORLD_UP = new FF_Vector(0, 1, 0);
 const EPSILON = 1e-6;
+const ORBIT_MAX_PITCH = 85; // degrees above / below the target
+const ORBIT_MIN_DISTANCE = 0.1;
 
 let controllable_objects = []; // Used for listing all controllable objects in a patch
 
@@ -376,6 +395,57 @@ function make_proxy(name) {
 make_proxy.local = 1;
 
 /////////////////////////////////////////////
+// INPUT
+/////////////////////////////////////////////
+
+// A jit.anim.drive and the accumulator node it drives. The node is reset every frame: its transform
+// is the movement/rotation requested since the last frame, in input space.
+class InputChannel {
+    constructor(node_name, drawto) {
+        this.node = new JitterObject("jit.anim.node");
+        this.node.name = node_name;
+        this.node.movemode = "parent";
+        this.node.turnmode = "parent";
+
+        this.drive = new JitterObject("jit.anim.drive");
+        this.drive.drawto = drawto;
+        this.drive.ease = ease;
+        this.drive.targetname = node_name;
+    }
+
+    // Read and reset what the drive did to the accumulator since last call.
+    // d_rot is a rotation vector (axis * degrees)
+    flush() {
+        const d_pos = new FF_Vector(as_vec(this.node.position, [0, 0, 0]));
+        // rotate is angle-axis: [angle in degrees, x, y, z]
+        let [angle, ax, ay, az] = as_vec(this.node.rotate, [0, 0, 0, 1]);
+        if (angle > 180) angle -= 360; // shortest path
+        const d_rot = new FF_Vector(ax, ay, az);
+        if (d_rot.length() > EPSILON) {
+            d_rot.normalize();
+            d_rot.mult(angle);
+        } else {
+            d_rot.set(0, 0, 0);
+        }
+        this.node.position = [0, 0, 0];
+        this.node.quat = [0, 0, 0, 1];
+        return { d_pos, d_rot };
+    }
+
+    // Stop any ongoing motion
+    stop() {
+        this.drive.move(0, 0, 0);
+        this.drive.turn(0, 0, 0);
+        this.flush();
+    }
+
+    free() {
+        this.drive.freepeer();
+        this.node.freepeer();
+    }
+}
+
+/////////////////////////////////////////////
 // CONTROLLER
 /////////////////////////////////////////////
 
@@ -391,17 +461,11 @@ class Controller {
         this.saved = { position: null, yaw: null, pitch: null }; // State of each role's node when it was assigned, see save_role()
         this.cam = null;    // Target used as the view-space reference
 
-        // The accumulator node is only driven by our jit.anim.drive and reset every frame:
-        // its transform is the movement/rotation requested since the last frame, in input space.
-        this.acc_node = new JitterObject("jit.anim.node");
-        this.acc_node.name = "fp_acc_node_" + instance;
-        this.acc_node.movemode = "parent";
-        this.acc_node.turnmode = "parent";
+        this.cam_saved = null; // Camera pose reset_camera() goes back to, see save_camera()
+        this.pivot = null;     // Tracking of the target's position in orbit mode, see follow()
 
-        this.drive = new JitterObject("jit.anim.drive");
-        this.drive.drawto = drawto;
-        this.drive.ease = this.ease;
-        this.drive.targetname = this.acc_node.name;
+        this.input = new InputChannel("fp_acc_node_" + instance, drawto);         // move / turn
+        this.cam_input = new InputChannel("fp_cam_acc_node_" + instance, drawto); // camera_move / camera_turn
 
         // For displaying bounds, we rely on our own jit.gl.mesh cube. It's simpler than keeping track of each objects draw_bounds attribute, and we can customize its appearance.
         this.show_bounds = show_bounds;
@@ -444,7 +508,8 @@ class Controller {
             post(`tc.fpcontrol: no camera defined, view-space control will use world axes\n`);
         }
         this.apply_roles();
-        this.flush_accumulator(); // Don't apply input received before taking control
+        this.input.flush(); // Don't apply input received before taking control
+        if (!keep_saved || !this.cam_saved) this.save_camera();
 		this.set_bounds();
         outlet(0, "control", target);
         return true;
@@ -500,6 +565,7 @@ class Controller {
     // Saves the current state of all controlled roles, as if the target had just been set
     save_state() {
         for (const k in this.roles) this.save_role(k, true);
+        this.save_camera();
     }
 
     // The saved state of a role, if it is controlled and was saved for its current node
@@ -557,6 +623,7 @@ class Controller {
     }
 
     release() {
+        this.stop_follow();
         this.free_roles();
         if (this.target) {
             this.target.free();
@@ -566,8 +633,11 @@ class Controller {
         this.set_bounds();
     }
 
-    camera(obj_name) {
+    // keep_saved: keep the pose reset_camera() goes back to (resync)
+    camera(obj_name, keep_saved = false) {
         if (this.cam && obj_name === this.cam.name) return;
+        this.stop_follow();
+        if (!keep_saved) this.cam_saved = null;
         if (this.cam) {
             this.cam.free();
             this.cam = null;
@@ -578,125 +648,253 @@ class Controller {
         if (t.valid) {
             this.cam = t;
             camera = obj_name;
+            this.cam_input.flush(); // Don't apply input received before
+            if (!this.cam_saved) this.save_camera();
         } else {
             error(`tc.fpcontrol: camera ${obj_name} is not a jit.anim.node or an animable jit.gl object\n`);
         }
     }
 
-    // Read and reset what the drive did to the accumulator since last call.
-    flush_accumulator() {
-        const d_pos = new FF_Vector(as_vec(this.acc_node.position, [0, 0, 0]));
-        // rotate is angle-axis: [angle in degrees, x, y, z]
-        let [angle, ax, ay, az] = as_vec(this.acc_node.rotate, [0, 0, 0, 1]);
-        if (angle > 180) angle -= 360; // shortest path
-        const d_rot = new FF_Vector(ax, ay, az);
-        if (d_rot.length() > EPSILON) {
-            d_rot.normalize();
-            d_rot.mult(angle);
-        } else {
-            d_rot.set(0, 0, 0);
+    // Is the camera itself being steered as the target? Both inputs then do the same thing.
+    camera_is_target() {
+        return !!(this.cam && this.target) && this.control_obj_type === "cam" && this.cam.node_name === this.target.node_name;
+    }
+
+    // Starts tracking the target's position, for follow().
+    // It's tracked in the space of the closest node that carries both the camera and the target, if any:
+    // what that node does already moves the camera, it must not follow it a second time.
+    start_follow() {
+        const target_chain = this.target.chain_names();
+        // No orbit around the camera itself, or around something the camera carries
+        const orbit = !target_chain.includes(this.cam.node_name);
+        const common = this.cam.chain_names().find(name => target_chain.includes(name));
+        const pivot = { orbit, space: orbit && common ? new Target(common) : null, pos: null };
+        this.pivot = pivot;
+        if (orbit) pivot.pos = this.pivot_position();
+    }
+
+    stop_follow() {
+        if (this.pivot && this.pivot.space) this.pivot.space.free();
+        this.pivot = null;
+    }
+
+    // The target's position, in the space it is tracked in
+    pivot_position() {
+        const pos = this.target.world().pos; // refreshes the common node too
+        return this.pivot.space ? as_vec(this.pivot.space.node.send("worldtolocal", pos), pos) : pos;
+    }
+
+    // Orbit mode: moves the camera by what the target moved since the last call, whatever moved it.
+    // Returns false if the camera isn't orbiting (free mode, no target...).
+    follow() {
+        if (camera_mode !== 1 || !this.cam || !this.target) return false;
+        if (!this.pivot) this.start_follow();
+        if (!this.pivot.orbit) return false;
+        const space = this.pivot.space;
+        const last = this.pivot.pos;
+        const pos = this.pivot_position();
+        this.pivot.pos = pos;
+        const to_world = (p) => new FF_Vector(space ? as_vec(space.node.send("localtoworld", p), p) : p);
+        const delta = to_world(pos).subNew(to_world(last));
+        if (delta.length() > EPSILON) this.cam.translate(delta);
+        return true;
+    }
+
+    // Saves the camera's pose, and its offset from the target if there is one
+    save_camera() {
+        if (!this.cam) return;
+        this.follow(); // the target may have moved since the last frame
+        const W = this.cam.world();
+        const offset = this.target ? new FF_Vector(W.pos).subNew(new FF_Vector(this.target.world().pos)) : null;
+        this.cam_saved = { pos: W.pos, quat: W.quat, offset };
+    }
+
+    // Brings the camera back to its saved pose: relative to the target's current position when orbiting
+    reset_camera() {
+        this.cam_input.stop();
+        if (this.camera_is_target()) {
+            this.reset();
+            return;
         }
-        this.acc_node.position = [0, 0, 0];
-        this.acc_node.quat = [0, 0, 0, 1];
-        return { d_pos, d_rot };
+        if (!this.cam || !this.cam_saved) return;
+        const orbiting = this.follow();
+        const { quat, offset } = this.cam_saved;
+        let pos = new FF_Vector(this.cam_saved.pos);
+        if (orbiting && offset) pos = new FF_Vector(this.target.world().pos).addNew(offset);
+        this.cam.set_world_quat(quat);
+        this.cam.translate(pos.subNew(new FF_Vector(this.cam.world().pos)));
     }
 
     // Called every frame
     update() {
-        const { d_pos, d_rot } = this.flush_accumulator();
-        if (!this.target) return;
+        const input = this.input.flush();
+        const cam_input = this.cam_input.flush();
+        const cam_is_target = this.camera_is_target();
+        if (cam_is_target) {
+            input.d_pos.add(cam_input.d_pos);
+            input.d_rot.add(cam_input.d_rot);
+        }
+        // The target first: in orbit mode, the camera then follows it within the same frame.
+        if (this.target && has_motion(input)) this.move_target(input);
+        if (this.cam && !cam_is_target) this.move_camera(cam_input);
+        this.update_bounds();
+    }
 
-        const moved = d_pos.length() > EPSILON || d_rot.length() > EPSILON;
-        if (moved) {
-            const W = this.leaf.world(); // orientation comes from the deepest controlled node
-            let rots;  // world-space rotations, applied in order: [role, FF_Vector axis * degrees]
-            let delta; // world-space translation
+    // Applies an input to the target, through its role nodes
+    move_target({ d_pos, d_rot }) {
+        let rots;  // world-space rotations, applied in order: [role, FF_Vector axis * degrees]
+        let delta; // world-space translation
 
-            if (this.control_obj_type === "cam") {
-                if (this.flymode) {
-                    // Pitch around the actual right axis, then yaw around world up: no roll.
-                    const right = anim_math.rotate_vector(W.quat, new FF_Vector(1, 0, 0));
-                    rots = [["pitch", right.multNew(d_rot.x)], ["yaw", WORLD_UP.multNew(d_rot.y)]];
-                    delta = anim_math.rotate_vector(W.quat, d_pos); // Move toward where we look
-                } else {
-                    // Pitch around horizontal right, roll around horizontal back, then yaw around world up.
-                    // Pitching before yawing keeps the right axis exactly horizontal: no roll creeps in.
-                    const { right_h, back_h } = this.leaf.heading_axes(W.quat);
-                    rots = [
-                        ["pitch", right_h.multNew(d_rot.x)],
-                        ["pitch", back_h.multNew(d_rot.z)],
-                        ["yaw", WORLD_UP.multNew(d_rot.y)],
-                    ];
-                    // Move on the horizontal plane, Y is world up
-                    delta = combine(right_h, d_pos.x, WORLD_UP, d_pos.y, back_h, d_pos.z);
+        if (this.control_obj_type === "cam") {
+            // orientation comes from the deepest controlled node
+            ({ rots, delta } = this.steer(this.leaf, d_pos, d_rot, !!this.role("pitch")));
+        } else {
+            // Objects are turned "by their body": the side facing the viewer follows the stick.
+            // Lights are aimed instead (like the camera): where they point follows the stick,
+            // which is the opposite rotation since they usually point away from the viewer.
+            // TODO: make this a generic option (e.g. an `aim` attribute) instead of a class exception.
+            const s = this.target.cls === "jit_gl_light" ? 1 : -1;
+            if (controlmode == 0) {
+                // View space: axes come from the camera's horizontal heading.
+                let right_h = new FF_Vector(1, 0, 0), back_h = new FF_Vector(0, 0, 1);
+                if (this.cam) {
+                    ({ right_h, back_h } = this.cam.heading_axes(this.cam.world().quat));
                 }
-                // Predict the resulting orientation to cancel accumulated roll errors
-                const predicted = anim_math.rotate_world(W.quat, rots.map(r => r[1]));
-                const correction = this.role("pitch") ? this.relevel(predicted) : null;
-                if (correction) rots.push(["pitch", correction]);
+                rots = [["pitch", right_h.multNew(s * d_rot.x)], ["yaw", WORLD_UP.multNew(s * d_rot.y)]];
+                delta = combine(right_h, d_pos.x, WORLD_UP, d_pos.y, back_h, d_pos.z);
 
             } else {
-                // Objects are turned "by their body": the side facing the viewer follows the stick.
-                // Lights are aimed instead (like the camera): where they point follows the stick,
-                // which is the opposite rotation since they usually point away from the viewer.
-                // TODO: make this a generic option (e.g. an `aim` attribute) instead of a class exception.
-                const s = this.target.cls === "jit_gl_light" ? 1 : -1;
-                if (controlmode == 0) {
-                    // View space: axes come from the camera's horizontal heading.
-                    let right_h = new FF_Vector(1, 0, 0), back_h = new FF_Vector(0, 0, 1);
-                    if (this.cam) {
-                        ({ right_h, back_h } = this.cam.heading_axes(this.cam.world().quat));
-                    }
-                    rots = [["pitch", right_h.multNew(s * d_rot.x)], ["yaw", WORLD_UP.multNew(s * d_rot.y)]];
-                    delta = combine(right_h, d_pos.x, WORLD_UP, d_pos.y, back_h, d_pos.z);
-
-                } else {
-                    // Object space: everything along the object's own axes.
-                    // (rotating around a local axis == rotating around that axis expressed in world space)
-                    const right = anim_math.rotate_vector(W.quat, new FF_Vector(1, 0, 0));
-                    const up = anim_math.rotate_vector(W.quat, new FF_Vector(0, 1, 0));
-                    rots = [["pitch", right.multNew(s * d_rot.x)], ["yaw", up.multNew(s * d_rot.y)]];
-                    delta = anim_math.rotate_vector(W.quat, d_pos);
-                }
+                // Object space: everything along the object's own axes.
+                // (rotating around a local axis == rotating around that axis expressed in world space)
+                const quat = this.leaf.world().quat;
+                const right = anim_math.rotate_vector(quat, new FF_Vector(1, 0, 0));
+                const up = anim_math.rotate_vector(quat, new FF_Vector(0, 1, 0));
+                rots = [["pitch", right.multNew(s * d_rot.x)], ["yaw", up.multNew(s * d_rot.y)]];
+                delta = anim_math.rotate_vector(quat, d_pos);
             }
-
-            // A world-space change applied to any ancestor is passed on as-is to the target,
-            // so each change can go to its role's node. Rotations pivot around that node's origin.
-            // Uncontrolled roles (empty attribute) are skipped.
-            for (const [role, r] of rots) {
-                const node = this.role(role);
-                if (node && r.length() > EPSILON) node.rotate([r]);
-            }
-            const pos_node = this.role("position");
-            if (pos_node && delta.length() > EPSILON) pos_node.translate(delta);
         }
 
-        this.update_bounds();
+        // A world-space change applied to any ancestor is passed on as-is to the target,
+        // so each change can go to its role's node. Rotations pivot around that node's origin.
+        // Uncontrolled roles (empty attribute) are skipped.
+        for (const [role, r] of rots) {
+            const node = this.role(role);
+            if (node && r.length() > EPSILON) node.rotate([r]);
+        }
+        const pos_node = this.role("position");
+        if (pos_node && delta.length() > EPSILON) pos_node.translate(delta);
+    }
+
+    // Steers `t` (Target) from its own point of view (walk or fly mode). Returns the changes to apply:
+    // { rots: [[role, FF_Vector axis * degrees]...] in order, delta: FF_Vector }, in world space.
+    // level: cancel roll errors
+    steer(t, d_pos, d_rot, level) {
+        const quat = t.world().quat;
+        let rots, delta;
+        if (this.flymode) {
+            // Pitch around the actual right axis, then yaw around world up: no roll.
+            const right = anim_math.rotate_vector(quat, new FF_Vector(1, 0, 0));
+            rots = [["pitch", right.multNew(d_rot.x)], ["yaw", WORLD_UP.multNew(d_rot.y)]];
+            delta = anim_math.rotate_vector(quat, d_pos); // Move toward where we look
+        } else {
+            // Pitch around horizontal right, roll around horizontal back, then yaw around world up.
+            // Pitching before yawing keeps the right axis exactly horizontal: no roll creeps in.
+            const { right_h, back_h } = t.heading_axes(quat);
+            rots = [
+                ["pitch", right_h.multNew(d_rot.x)],
+                ["pitch", back_h.multNew(d_rot.z)],
+                ["yaw", WORLD_UP.multNew(d_rot.y)],
+            ];
+            // Move on the horizontal plane, Y is world up
+            delta = combine(right_h, d_pos.x, WORLD_UP, d_pos.y, back_h, d_pos.z);
+        }
+        // Predict the resulting orientation to cancel accumulated roll errors
+        const correction = level ? this.relevel(anim_math.rotate_world(quat, rots.map(r => r[1]))) : null;
+        if (correction) rots.push(["pitch", correction]);
+        return { rots, delta };
+    }
+
+    // Applies an input to the camera, when it isn't the target
+    move_camera({ d_pos, d_rot }) {
+        const orbiting = this.follow();
+        const moved = has_motion({ d_pos, d_rot });
+        if (moved && orbiting) {
+            this.orbit(d_pos, d_rot);
+        } else if (moved) {
+            const { rots, delta } = this.steer(this.cam, d_pos, d_rot, true);
+            this.cam.rotate(rots.map(r => r[1]));
+            this.cam.translate(delta);
+        }
+        // With locklook, each re-aiming takes the shortest rotation, which tilts the horizon.
+        if ((moved || orbiting) && Number(as_name(this.cam.node.send("getlocklook")))) {
+            const correction = this.relevel(this.cam.world().quat, true);
+            if (correction) this.cam.rotate([correction]);
+        }
+    }
+
+    // Turns the camera around the target. Its position and orientation get the same rotation, so the
+    // target stays at the same place on screen, centered or not.
+    // d_pos z changes the distance, x / y shift the camera along its own right / up axes.
+    orbit(d_pos, d_rot) {
+        const W = this.cam.world();
+        const { right_h, back_h } = this.cam.heading_axes(W.quat);
+        const current = new FF_Vector(W.pos).subNew(new FF_Vector(this.target.world().pos));
+
+        // Distance, then shift
+        let offset = current.getCopy();
+        const dist = offset.length();
+        if (dist > EPSILON) {
+            offset.mult(Math.max(dist + d_pos.z, Math.min(dist, ORBIT_MIN_DISTANCE)) / dist);
+        }
+        offset.add(anim_math.rotate_vector(W.quat, new FF_Vector(d_pos.x, d_pos.y, 0)));
+
+        // Keep the camera from going over the top / under the bottom: pitching by a degrees adds a to
+        // its pitch, and removes a from its elevation around the target.
+        const forward = anim_math.rotate_vector(W.quat, new FF_Vector(0, 0, -1));
+        const pitch = Math.atan2(forward.y, -forward.dot(back_h)) * 180 / Math.PI;
+        const elevation = Math.atan2(offset.y, offset.dot(back_h)) * 180 / Math.PI;
+        const d_pitch = -limit_step(elevation, -limit_step(pitch, d_rot.x));
+
+        const rots = [right_h.multNew(d_pitch), WORLD_UP.multNew(d_rot.y)];
+        offset = anim_math.rotate_vector(anim_math.rotate_world([0, 0, 0, 1], rots), offset);
+        const correction = this.relevel(anim_math.rotate_world(W.quat, rots));
+        if (correction) rots.push(correction); // orientation only
+        this.cam.rotate(rots);
+        this.cam.translate(offset.subNew(current));
     }
 
     // Jitter stores quaternions in single precision, so tiny roll errors accumulate over time.
     // Cancel them by rotating around the view axis until the right vector is horizontal again.
     // In walk mode, only do it for tiny rolls so that intentional roll (turn z) is preserved.
+    // force: whatever the roll.
     // Returns the world-space correction rotation (FF_Vector axis * degrees), or null.
-    relevel(quat) {
+    relevel(quat, force = false) {
         const right = anim_math.rotate_vector(quat, new FF_Vector(1, 0, 0));
         const up = anim_math.rotate_vector(quat, new FF_Vector(0, 1, 0));
-        if (Math.abs(right.y) < 1e-7 || (!this.flymode && Math.abs(right.y) > 0.01)) return null;
+        if (Math.abs(right.y) < 1e-7 || (!force && !this.flymode && Math.abs(right.y) > 0.01)) return null;
         const forward = anim_math.rotate_vector(quat, new FF_Vector(0, 0, -1));
         const angle = Math.atan2(right.y, up.y) * 180 / Math.PI;
         return forward.multNew(angle);
     }
 
 	move(x, y, z) {
-		this.drive.move(x, y, z);
+		this.input.drive.move(x, y, z);
 	}
 
 	turn(x, y, z) {
-		this.drive.turn(x, y, z);
+		this.input.drive.turn(x, y, z);
+	}
+
+	camera_move(x, y, z) {
+		this.cam_input.drive.move(x, y, z);
+	}
+
+	camera_turn(x, y, z) {
+		this.cam_input.drive.turn(x, y, z);
 	}
 
 	elev(y) {
-		this.drive.move(0, y, 0);
+		this.input.drive.move(0, y, 0);
 	}
 
 	set_flymode(v) {
@@ -706,20 +904,20 @@ class Controller {
 	}
 
 	set_drawto(v) {
-		this.drive.drawto = v;
+		this.input.drive.drawto = v;
+		this.cam_input.drive.drawto = v;
 		this.bounds.drawto = v;
 	}
 
 	set_ease(v) {
 		this.ease = v;
-		this.drive.ease = this.ease;
+		this.input.drive.ease = this.ease;
+		this.cam_input.drive.ease = this.ease;
 	}
 
     // Stop any ongoing motion, and bring every controlled role back to its saved state
 	reset() {
-        this.drive.move(0, 0, 0);
-        this.drive.turn(0, 0, 0);
-        this.flush_accumulator();
+        this.input.stop();
         this.reset_rotation(); // rotations first: they may move the position node
         this.reset_position();
 	}
@@ -730,7 +928,7 @@ class Controller {
             const name = this.cam.name;
             this.cam.free();
             this.cam = null;
-            this.camera(name);
+            this.camera(name, true);
         }
 		if (target) this.apply(true);
     }
@@ -773,8 +971,8 @@ class Controller {
         this.release();
         if (this.cam) this.cam.free();
         this.cam = null;
-		this.drive.freepeer();
-		this.acc_node.freepeer();
+		this.input.free();
+		this.cam_input.free();
         this.cube_indexes.freepeer();
         this.cube_matrix.freepeer();
         this.bounds.freepeer();
@@ -791,6 +989,18 @@ function set_camera(name) {
 	    ctlr.camera(camera);
 	}
 }
+
+// No argument: back to free
+function set_camera_mode(v) {
+	const i = typeof v === "string" ? CAMERA_MODES.findIndex((m) => m.toLowerCase() === v.toLowerCase()) : Math.trunc(v || 0);
+	if (!(i >= 0 && i < CAMERA_MODES.length)) {
+		error(`tc.fpcontrol: unknown camera_mode ${v} (${CAMERA_MODES.join(", ")})\n`);
+		return;
+	}
+	camera_mode = i;
+	if (ctlr) ctlr.stop_follow(); // don't catch up with what the target did in free mode
+}
+set_camera_mode.local = 1;
 
 // Select which object to control in view-space (no argument: release the target)
 function control(obj_name) {
@@ -904,6 +1114,11 @@ function reset_rotation() {
 	ctlr.reset_rotation();
 }
 
+// Bring the camera back to the pose it had when the camera or the target was set (or at the last save_state)
+function reset_camera() {
+	ctlr.reset_camera();
+}
+
 // Save the current state as the one reset* messages go back to
 function save_state() {
 	ctlr.save_state();
@@ -915,6 +1130,15 @@ function move(x, y, z) {
 
 function turn(x, y, z) {
 	ctlr.turn(x, y, z);
+}
+
+// Same as move / turn, for the camera (see camera_mode)
+function camera_move(x, y, z) {
+	ctlr.camera_move(x, y, z);
+}
+
+function camera_turn(x, y, z) {
+	ctlr.camera_turn(x, y, z);
 }
 
 function elev(v) {
@@ -1043,6 +1267,21 @@ function heading_angle(quat) {
     return Math.atan2(-forward.x, -forward.z) * 180 / Math.PI; // yaw(a) maps -z to (-sin a, 0, -cos a)
 }
 heading_angle.local = 1;
+
+// Does this input ({ d_pos, d_rot }) do anything?
+function has_motion({ d_pos, d_rot }) {
+    return d_pos.length() > EPSILON || d_rot.length() > EPSILON;
+}
+has_motion.local = 1;
+
+// Limits `step` so that angle + step stays within +/- ORBIT_MAX_PITCH.
+// If it's already out of it, it can only come back.
+function limit_step(angle, step) {
+    const min = Math.min(-ORBIT_MAX_PITCH, angle);
+    const max = Math.max(ORBIT_MAX_PITCH, angle);
+    return Math.min(max, Math.max(min, angle + step)) - angle;
+}
+limit_step.local = 1;
 
 // a * sa + b * sb + c * sc, for FF_Vectors a, b, c
 function combine(a, sa, b, sb, c, sc) {

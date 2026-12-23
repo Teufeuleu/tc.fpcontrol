@@ -1,6 +1,6 @@
 {
 	"lstick_map" : [ "move", "x", "-z" ],
-	"rstick_map" : [ "camera", "x", "y" ],
-	"triggers_map" : [ "camera", "-z" ],
+	"rstick_map" : [ "camera_turn", "-y", "x" ],
+	"triggers_map" : [ "camera_move", "-z" ],
 	"shoulders_map" : [ "none" ]
 }
