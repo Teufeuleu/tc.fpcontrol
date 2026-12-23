@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
 tc.gamepad.drive - conditions gamepad sticks / triggers / shoulder buttons into messages for
 [tc.fpcontrol] / [jit.anim.drive] (or anything else).
@@ -58,7 +59,7 @@ const DEFAULT_MAPPING = {
     shoulders: ["none"],
 };
 const DEFAULT_PREFS = {
-    deadzone: [0, 0],
+    deadzone: [0.01, 0.01],
     stick_sensitivity: [0.4, 3],
     trigger_sensitivity: [0.4, 0.4],
     shoulder_sensitivity: [1, 1],

@@ -9,7 +9,7 @@
             "modernui": 1
         },
         "classnamespace": "box",
-        "rect": [ 537.0, 100.0, 760.0, 747.0 ],
+        "rect": [ 100.0, 100.0, 760.0, 747.0 ],
         "showrootpatcherontab": 0,
         "showontab": 0,
         "integercoordinates": 1,
@@ -60,7 +60,7 @@
                             "modernui": 1
                         },
                         "classnamespace": "box",
-                        "rect": [ 0.0, 26.0, 760.0, 721.0 ],
+                        "rect": [ 100.0, 126.0, 760.0, 721.0 ],
                         "default_fontsize": 13.0,
                         "gridsize": [ 5.0, 5.0 ],
                         "showontab": 1,
@@ -305,8 +305,7 @@
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 10.0, 516.0, 210.0, 23.0 ],
-                                    "text": "0 0 0"
+                                    "patching_rect": [ 10.0, 516.0, 210.0, 23.0 ]
                                 }
                             },
                             {
@@ -317,8 +316,7 @@
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 240.0, 516.0, 210.0, 23.0 ],
-                                    "text": "0 0 0"
+                                    "patching_rect": [ 240.0, 516.0, 210.0, 23.0 ]
                                 }
                             },
                             {
@@ -349,8 +347,7 @@
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 490.0, 516.0, 260.0, 23.0 ],
-                                    "text": "button_x 0"
+                                    "patching_rect": [ 490.0, 516.0, 260.0, 23.0 ]
                                 }
                             },
                             {
@@ -897,8 +894,7 @@
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 10.0, 649.0, 300.0, 23.0 ],
-                                    "text": "move -0.001575 0 -0.001575"
+                                    "patching_rect": [ 10.0, 649.0, 300.0, 23.0 ]
                                 }
                             },
                             {
@@ -919,8 +915,7 @@
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 400.0, 649.0, 300.0, 23.0 ],
-                                    "text": "button_left_stick 0"
+                                    "patching_rect": [ 400.0, 649.0, 300.0, 23.0 ]
                                 }
                             },
                             {
@@ -1081,7 +1076,7 @@
                             "modernui": 1
                         },
                         "classnamespace": "box",
-                        "rect": [ 537.0, 126.0, 760.0, 721.0 ],
+                        "rect": [ 0.0, 26.0, 760.0, 721.0 ],
                         "default_fontsize": 13.0,
                         "gridsize": [ 5.0, 5.0 ],
                         "showontab": 1,
@@ -1116,8 +1111,7 @@
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 490.0, 433.0, 220.0, 23.0 ],
-                                    "text": "turn 0.01181 0.01181 0"
+                                    "patching_rect": [ 490.0, 433.0, 220.0, 23.0 ]
                                 }
                             },
                             {
@@ -1209,12 +1203,12 @@
                                     "numinlets": 1,
                                     "numoutlets": 3,
                                     "outlettype": [ "", "", "" ],
-                                    "patching_rect": [ 10.0, 319.0, 482.0, 23.0 ],
+                                    "patching_rect": [ 10.0, 319.0, 486.0, 23.0 ],
                                     "saved_object_attributes": {
                                         "embed": 0,
                                         "parameter_enable": 0
                                     },
-                                    "text": "tc.gamepad.drive @rstick_map camera_turn y -x @triggers_map camera_move -z",
+                                    "text": "tc.gamepad.drive @rstick_map camera_turn -y -x @triggers_map camera_move -z",
                                     "textfile": {
                                         "filename": "tc.gamepad.drive.js",
                                         "flags": 0,
@@ -1231,7 +1225,7 @@
                                     "numinlets": 1,
                                     "numoutlets": 0,
                                     "patching_rect": [ 10.0, 349.0, 561.0, 36.0 ],
-                                    "text": "rstick_map camera_turn -y x: same axes as turn, for the camera.\ntriggers_map camera_move -z: the right trigger moves the camera closer (-z), the left one away."
+                                    "text": "rstick_map camera_turn -y -x: stick X turns the camera around the target, stick up raises it.\ntriggers_map camera_move -z: the right trigger moves the camera closer (-z), the left one away."
                                 }
                             },
                             {
@@ -1253,8 +1247,7 @@
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 490.0, 512.0, 220.0, 23.0 ],
-                                    "text": "0 0 0"
+                                    "patching_rect": [ 490.0, 512.0, 220.0, 23.0 ]
                                 }
                             },
                             {
@@ -1265,8 +1258,7 @@
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 10.0, 512.0, 220.0, 23.0 ],
-                                    "text": "-0.001575 0 -0.001575"
+                                    "patching_rect": [ 10.0, 512.0, 220.0, 23.0 ]
                                 }
                             },
                             {
@@ -1277,8 +1269,7 @@
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 250.0, 512.0, 220.0, 23.0 ],
-                                    "text": "0.01181 0.01181 0"
+                                    "patching_rect": [ 250.0, 512.0, 220.0, 23.0 ]
                                 }
                             },
                             {

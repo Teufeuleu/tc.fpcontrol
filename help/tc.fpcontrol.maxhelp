@@ -62,7 +62,7 @@
                             "modernui": 1
                         },
                         "classnamespace": "box",
-                        "rect": [ 0.0, 26.0, 900.0, 774.0 ],
+                        "rect": [ 100.0, 126.0, 900.0, 774.0 ],
                         "default_fontsize": 13.0,
                         "gridsize": [ 5.0, 5.0 ],
                         "showontab": 1,
@@ -99,7 +99,7 @@
                                     "auto_handle": 0,
                                     "depthbuffer": 1,
                                     "doublebuffer": 1,
-                                    "enable": 0,
+                                    "enable": 1,
                                     "erase_color": [ 0.0, 0.0, 0.0, 1.0 ],
                                     "fps": 60.0,
                                     "fsaa": 1,
@@ -1927,12 +1927,13 @@
                             {
                                 "box": {
                                     "id": "obj-38",
+                                    "linecount": 2,
                                     "maxclass": "message",
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 10.0, 674.0, 105.0, 23.0 ],
-                                    "text": "control obj_torus"
+                                    "patching_rect": [ 10.0, 674.0, 105.0, 38.0 ],
+                                    "text": "control obj_plato_node"
                                 }
                             },
                             {
@@ -2722,7 +2723,7 @@
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 10.0, 250.0, 178.0, 23.0 ],
+                                    "patching_rect": [ 35.0, 272.0, 178.0, 23.0 ],
                                     "text": "rotation_node rig_torus_node"
                                 }
                             },
@@ -2732,7 +2733,7 @@
                                     "maxclass": "comment",
                                     "numinlets": 1,
                                     "numoutlets": 0,
-                                    "patching_rect": [ 235.0, 251.0, 188.0, 21.0 ],
+                                    "patching_rect": [ 224.0, 273.0, 188.0, 21.0 ],
                                     "text": "yaw and pitch on the torus only"
                                 }
                             },
@@ -2743,7 +2744,7 @@
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 10.0, 278.0, 178.0, 23.0 ],
+                                    "patching_rect": [ 35.0, 300.0, 178.0, 23.0 ],
                                     "text": "rotation_node rig_plato_node"
                                 }
                             },
@@ -2753,7 +2754,7 @@
                                     "maxclass": "comment",
                                     "numinlets": 1,
                                     "numoutlets": 0,
-                                    "patching_rect": [ 235.0, 279.0, 147.0, 21.0 ],
+                                    "patching_rect": [ 224.0, 301.0, 147.0, 21.0 ],
                                     "text": "on the icosahedron only"
                                 }
                             },
@@ -2764,7 +2765,7 @@
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 10.0, 306.0, 135.0, 23.0 ],
+                                    "patching_rect": [ 35.0, 328.0, 135.0, 23.0 ],
                                     "text": "rotation_node rig_pair"
                                 }
                             },
@@ -2774,7 +2775,7 @@
                                     "maxclass": "comment",
                                     "numinlets": 1,
                                     "numoutlets": 0,
-                                    "patching_rect": [ 235.0, 307.0, 122.0, 21.0 ],
+                                    "patching_rect": [ 224.0, 329.0, 122.0, 21.0 ],
                                     "text": "the whole pair turns"
                                 }
                             },
@@ -2785,7 +2786,7 @@
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 10.0, 334.0, 88.0, 23.0 ],
+                                    "patching_rect": [ 35.0, 356.0, 88.0, 23.0 ],
                                     "text": "rotation_node"
                                 }
                             },
@@ -2795,7 +2796,7 @@
                                     "maxclass": "comment",
                                     "numinlets": 1,
                                     "numoutlets": 0,
-                                    "patching_rect": [ 235.0, 335.0, 134.0, 21.0 ],
+                                    "patching_rect": [ 224.0, 357.0, 134.0, 21.0 ],
                                     "text": "rotation not controlled"
                                 }
                             },
@@ -2806,7 +2807,7 @@
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 10.0, 362.0, 89.0, 23.0 ],
+                                    "patching_rect": [ 35.0, 384.0, 89.0, 23.0 ],
                                     "text": "position_node"
                                 }
                             },
@@ -2816,7 +2817,7 @@
                                     "maxclass": "comment",
                                     "numinlets": 1,
                                     "numoutlets": 0,
-                                    "patching_rect": [ 235.0, 363.0, 135.0, 21.0 ],
+                                    "patching_rect": [ 224.0, 385.0, 135.0, 21.0 ],
                                     "text": "position not controlled"
                                 }
                             },
@@ -2827,7 +2828,7 @@
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 10.0, 390.0, 136.0, 23.0 ],
+                                    "patching_rect": [ 35.0, 412.0, 136.0, 23.0 ],
                                     "text": "position_node rig_pair"
                                 }
                             },
@@ -2837,7 +2838,7 @@
                                     "maxclass": "comment",
                                     "numinlets": 1,
                                     "numoutlets": 0,
-                                    "patching_rect": [ 235.0, 391.0, 129.0, 21.0 ],
+                                    "patching_rect": [ 224.0, 413.0, 129.0, 21.0 ],
                                     "text": "the pair moves again"
                                 }
                             },
@@ -2848,7 +2849,7 @@
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 10.0, 440.0, 37.0, 23.0 ],
+                                    "patching_rect": [ 35.0, 462.0, 37.0, 23.0 ],
                                     "text": "reset"
                                 }
                             },
@@ -4437,8 +4438,8 @@
                                     "maxclass": "comment",
                                     "numinlets": 1,
                                     "numoutlets": 0,
-                                    "patching_rect": [ 10.0, 713.0, 501.0, 55.0 ],
-                                    "text": "@targettype 1: steered from its own point of view (same as control_camera fp_body).\n@pitch_node fp_head: looking up and down goes to the head, the rest to the body."
+                                    "patching_rect": [ 10.0, 713.0, 604.0, 55.0 ],
+                                    "text": "@target fp_body  @targettype 1: steered from its own point of view (same as control_camera fp_body).\n@pitch_node fp_head: looking up and down goes to the head, the rest to the body."
                                 }
                             },
                             {
@@ -4523,7 +4524,7 @@
                             "modernui": 1
                         },
                         "classnamespace": "box",
-                        "rect": [ 100.0, 126.0, 900.0, 774.0 ],
+                        "rect": [ 0.0, 26.0, 900.0, 774.0 ],
                         "default_fontsize": 13.0,
                         "gridsize": [ 5.0, 5.0 ],
                         "showontab": 1,
@@ -4813,7 +4814,7 @@
                                     "auto_handle": 0,
                                     "depthbuffer": 1,
                                     "doublebuffer": 1,
-                                    "enable": 1,
+                                    "enable": 0,
                                     "erase_color": [ 0.75, 0.6, 0.5, 1.0 ],
                                     "fps": 60.0,
                                     "fsaa": 1,
@@ -4991,7 +4992,7 @@
                                             "modernui": 1
                                         },
                                         "classnamespace": "box",
-                                        "rect": [ 100.0, 100.0, 1160.0, 680.0 ],
+                                        "rect": [ 188.0, 147.0, 1160.0, 680.0 ],
                                         "gridsize": [ 5.0, 5.0 ],
                                         "integercoordinates": 1,
                                         "boxes": [
@@ -5014,7 +5015,7 @@
                                                     "maxclass": "comment",
                                                     "numinlets": 1,
                                                     "numoutlets": 0,
-                                                    "patching_rect": [ 60.0, 14.0, 300.0, 21.0 ],
+                                                    "patching_rect": [ 60.0, 14.0, 300.0, 20.0 ],
                                                     "text": "The character"
                                                 }
                                             },
@@ -5025,7 +5026,7 @@
                                                     "numinlets": 1,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 60.0, 40.0, 290.0, 23.0 ],
+                                                    "patching_rect": [ 60.0, 40.0, 290.0, 22.0 ],
                                                     "text": "jit.anim.node @name tp_body @position 0 1 0"
                                                 }
                                             },
@@ -5036,7 +5037,7 @@
                                                     "numinlets": 1,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 20.0, 75.0, 320.0, 23.0 ],
+                                                    "patching_rect": [ 20.0, 75.0, 320.0, 22.0 ],
                                                     "text": "jit.anim.node @name tp_facing @direction 0 0 -1"
                                                 }
                                             },
@@ -5047,7 +5048,7 @@
                                                     "numinlets": 1,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 20.0, 110.0, 350.0, 23.0 ],
+                                                    "patching_rect": [ 20.0, 110.0, 350.0, 22.0 ],
                                                     "text": "jit.anim.node @rotatexyz 90 0 0 @scale 0.45 0.45 0.6"
                                                 }
                                             },
@@ -5058,7 +5059,7 @@
                                                     "numinlets": 1,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 420.0, 110.0, 370.0, 23.0 ],
+                                                    "patching_rect": [ 420.0, 110.0, 370.0, 22.0 ],
                                                     "text": "jit.anim.node @position 0 0.45 0.38 @scale 0.3 0.12 0.15"
                                                 }
                                             },
@@ -5070,7 +5071,7 @@
                                                     "numinlets": 1,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 20.0, 140.0, 390.0, 23.0 ],
+                                                    "patching_rect": [ 20.0, 140.0, 390.0, 35.0 ],
                                                     "text": "jit.gl.gridshape @name tp_torso @shape capsule @material tp_torso_pbr"
                                                 }
                                             },
@@ -5081,7 +5082,7 @@
                                                     "numinlets": 1,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 420.0, 140.0, 390.0, 23.0 ],
+                                                    "patching_rect": [ 420.0, 140.0, 390.0, 22.0 ],
                                                     "text": "jit.gl.gridshape @name tp_visor @shape cube @material tp_visor_pbr"
                                                 }
                                             },
@@ -5093,7 +5094,7 @@
                                                     "numinlets": 8,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 20.0, 170.0, 390.0, 23.0 ],
+                                                    "patching_rect": [ 20.0, 170.0, 390.0, 35.0 ],
                                                     "text": "jit.gl.pbr @name tp_torso_pbr @mat_diffuse 0.95 0.5 0.1 1. @roughness 0.4"
                                                 }
                                             },
@@ -5105,7 +5106,7 @@
                                                     "numinlets": 8,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 420.0, 170.0, 410.0, 23.0 ],
+                                                    "patching_rect": [ 420.0, 170.0, 411.0, 35.0 ],
                                                     "text": "jit.gl.pbr @name tp_visor_pbr @mat_diffuse 0.05 0.05 0.08 1. @roughness 0.2"
                                                 }
                                             },
@@ -5116,7 +5117,7 @@
                                                     "maxclass": "comment",
                                                     "numinlets": 1,
                                                     "numoutlets": 0,
-                                                    "patching_rect": [ 20.0, 205.0, 300.0, 21.0 ],
+                                                    "patching_rect": [ 20.0, 205.0, 300.0, 20.0 ],
                                                     "text": "The place"
                                                 }
                                             },
@@ -5127,7 +5128,7 @@
                                                     "numinlets": 1,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "jit_gl_texture", "" ],
-                                                    "patching_rect": [ 20.0, 230.0, 380.0, 23.0 ],
+                                                    "patching_rect": [ 20.0, 230.0, 380.0, 22.0 ],
                                                     "text": "jit.gl.camera @name tp_cam @position 0 4 8 @lookat 0 1.5 0"
                                                 }
                                             },
@@ -5139,7 +5140,7 @@
                                                     "numinlets": 1,
                                                     "numoutlets": 1,
                                                     "outlettype": [ "" ],
-                                                    "patching_rect": [ 420.0, 230.0, 640.0, 23.0 ],
+                                                    "patching_rect": [ 420.0, 230.0, 640.0, 35.0 ],
                                                     "text": "jit.gl.light @name tp_sun @shadows 1 @shadowrange 60. @direction 0.4 -0.8 -0.6 @diffuse 1.6 1.55 1.45 1. @ambient 0.5 0.5 0.6 1."
                                                 }
                                             },
@@ -5150,7 +5151,7 @@
                                                     "numinlets": 1,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 20.0, 265.0, 700.0, 23.0 ],
+                                                    "patching_rect": [ 20.0, 265.0, 700.0, 22.0 ],
                                                     "text": "jit.gl.gridshape @name tp_ground @shape plane @rotatexyz -90 0 0 @scale 30 30 1 @material tp_ground_pbr"
                                                 }
                                             },
@@ -5161,7 +5162,7 @@
                                                     "numinlets": 8,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 20.0, 295.0, 480.0, 23.0 ],
+                                                    "patching_rect": [ 20.0, 295.0, 480.0, 22.0 ],
                                                     "text": "jit.gl.pbr @name tp_ground_pbr @mat_diffuse 0.35 0.38 0.42 1. @roughness 0.9"
                                                 }
                                             },
@@ -5172,7 +5173,7 @@
                                                     "numinlets": 1,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 20.0, 325.0, 880.0, 23.0 ],
+                                                    "patching_rect": [ 20.0, 325.0, 880.0, 22.0 ],
                                                     "text": "jit.gl.gridshape @name tp_grid @shape plane @rotatexyz -90 0 0 @position 0 0.01 0 @scale 30 30 1 @dim 31 31 @poly_mode 1 1 @color 0.6 0.65 0.7 1."
                                                 }
                                             },
@@ -5184,7 +5185,7 @@
                                                     "numinlets": 1,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 20.0, 375.0, 550.0, 23.0 ],
+                                                    "patching_rect": [ 20.0, 375.0, 550.0, 35.0 ],
                                                     "text": "jit.gl.gridshape @name tp_block1 @shape cube @position -5 2. -4 @scale 0.7 2. 0.7 @material tp_block1_pbr"
                                                 }
                                             },
@@ -5195,7 +5196,7 @@
                                                     "numinlets": 8,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 20.0, 401.0, 450.0, 23.0 ],
+                                                    "patching_rect": [ 20.0, 401.0, 450.0, 22.0 ],
                                                     "text": "jit.gl.pbr @name tp_block1_pbr @mat_diffuse 0.9 0.3 0.2 1. @roughness 0.5"
                                                 }
                                             },
@@ -5207,7 +5208,7 @@
                                                     "numinlets": 1,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 580.0, 375.0, 550.0, 23.0 ],
+                                                    "patching_rect": [ 580.0, 375.0, 550.0, 35.0 ],
                                                     "text": "jit.gl.gridshape @name tp_block2 @shape cube @position 5 1.2 -5 @scale 0.7 1.2 0.7 @material tp_block2_pbr"
                                                 }
                                             },
@@ -5218,7 +5219,7 @@
                                                     "numinlets": 8,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 580.0, 401.0, 450.0, 23.0 ],
+                                                    "patching_rect": [ 580.0, 401.0, 450.0, 22.0 ],
                                                     "text": "jit.gl.pbr @name tp_block2_pbr @mat_diffuse 0.2 0.6 0.9 1. @roughness 0.5"
                                                 }
                                             },
@@ -5230,7 +5231,7 @@
                                                     "numinlets": 1,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 20.0, 435.0, 550.0, 23.0 ],
+                                                    "patching_rect": [ 20.0, 435.0, 550.0, 35.0 ],
                                                     "text": "jit.gl.gridshape @name tp_block3 @shape cube @position -9 3. -13 @scale 0.7 3. 0.7 @material tp_block3_pbr"
                                                 }
                                             },
@@ -5241,7 +5242,7 @@
                                                     "numinlets": 8,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 20.0, 461.0, 450.0, 23.0 ],
+                                                    "patching_rect": [ 20.0, 461.0, 450.0, 22.0 ],
                                                     "text": "jit.gl.pbr @name tp_block3_pbr @mat_diffuse 0.95 0.7 0.2 1. @roughness 0.5"
                                                 }
                                             },
@@ -5253,7 +5254,7 @@
                                                     "numinlets": 1,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 580.0, 435.0, 550.0, 23.0 ],
+                                                    "patching_rect": [ 580.0, 435.0, 550.0, 35.0 ],
                                                     "text": "jit.gl.gridshape @name tp_block4 @shape cube @position 8 2.5 -14 @scale 0.7 2.5 0.7 @material tp_block4_pbr"
                                                 }
                                             },
@@ -5264,7 +5265,7 @@
                                                     "numinlets": 8,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 580.0, 461.0, 450.0, 23.0 ],
+                                                    "patching_rect": [ 580.0, 461.0, 450.0, 22.0 ],
                                                     "text": "jit.gl.pbr @name tp_block4_pbr @mat_diffuse 0.4 0.8 0.35 1. @roughness 0.5"
                                                 }
                                             },
@@ -5276,7 +5277,7 @@
                                                     "numinlets": 1,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 20.0, 495.0, 550.0, 23.0 ],
+                                                    "patching_rect": [ 20.0, 495.0, 550.0, 35.0 ],
                                                     "text": "jit.gl.gridshape @name tp_block5 @shape cube @position 0 1.5 -18 @scale 0.7 1.5 0.7 @material tp_block5_pbr"
                                                 }
                                             },
@@ -5287,7 +5288,7 @@
                                                     "numinlets": 8,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 20.0, 521.0, 450.0, 23.0 ],
+                                                    "patching_rect": [ 20.0, 521.0, 450.0, 22.0 ],
                                                     "text": "jit.gl.pbr @name tp_block5_pbr @mat_diffuse 0.7 0.4 0.9 1. @roughness 0.5"
                                                 }
                                             },
@@ -5299,7 +5300,7 @@
                                                     "numinlets": 1,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 580.0, 495.0, 550.0, 23.0 ],
+                                                    "patching_rect": [ 580.0, 495.0, 550.0, 35.0 ],
                                                     "text": "jit.gl.gridshape @name tp_block6 @shape cube @position -11 1. 3 @scale 0.7 1. 0.7 @material tp_block6_pbr"
                                                 }
                                             },
@@ -5310,7 +5311,7 @@
                                                     "numinlets": 8,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 580.0, 521.0, 450.0, 23.0 ],
+                                                    "patching_rect": [ 580.0, 521.0, 450.0, 22.0 ],
                                                     "text": "jit.gl.pbr @name tp_block6_pbr @mat_diffuse 0.2 0.8 0.75 1. @roughness 0.5"
                                                 }
                                             },
@@ -5322,7 +5323,7 @@
                                                     "numinlets": 1,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 20.0, 555.0, 550.0, 23.0 ],
+                                                    "patching_rect": [ 20.0, 555.0, 550.0, 35.0 ],
                                                     "text": "jit.gl.gridshape @name tp_block7 @shape cube @position 11 2. 2 @scale 0.7 2. 0.7 @material tp_block7_pbr"
                                                 }
                                             },
@@ -5333,7 +5334,7 @@
                                                     "numinlets": 8,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 20.0, 581.0, 450.0, 23.0 ],
+                                                    "patching_rect": [ 20.0, 581.0, 450.0, 22.0 ],
                                                     "text": "jit.gl.pbr @name tp_block7_pbr @mat_diffuse 0.9 0.45 0.65 1. @roughness 0.5"
                                                 }
                                             },
@@ -5345,7 +5346,7 @@
                                                     "numinlets": 1,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 580.0, 555.0, 550.0, 23.0 ],
+                                                    "patching_rect": [ 580.0, 555.0, 550.0, 35.0 ],
                                                     "text": "jit.gl.gridshape @name tp_block8 @shape cube @position 2 3. 15 @scale 0.7 3. 0.7 @material tp_block8_pbr"
                                                 }
                                             },
@@ -5356,7 +5357,7 @@
                                                     "numinlets": 8,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 580.0, 581.0, 450.0, 23.0 ],
+                                                    "patching_rect": [ 580.0, 581.0, 450.0, 22.0 ],
                                                     "text": "jit.gl.pbr @name tp_block8_pbr @mat_diffuse 0.8 0.8 0.8 1. @roughness 0.5"
                                                 }
                                             }

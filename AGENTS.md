@@ -5,7 +5,7 @@ Max 9 package (min 9.1.4): first-person control of jit.gl cameras / objects / ji
 
 ## Layout
 
-- `javascript/tc.controller.js` — the main object, runs in Max's **[v8]** (not Node). `init/tc.jit.anim.control_init.txt`
+- `javascript/tc.controller.js` — the main object, runs in Max's **[v8]** (not Node). `init/tc.fpcontrol_init.txt`
   aliases it as `[tc.fpcontrol]`. The header comment ("HOW IT WORKS") is the reference for the design.
 - `javascript/tc.gamepad.drive.js` — `[tc.gamepad.drive]` (define in the init file): gamepad / generic stick inputs →
   mapped messages (`@lstick_map @rstick_map @triggers_map @shoulders_map`: `<message> <axes>` | `none`; inputs are the
@@ -14,17 +14,19 @@ Max 9 package (min 9.1.4): first-person control of jit.gl cameras / objects / ji
   Help `help/tc.gamepad.drive.maxhelp`, ref `docs/tc.gamepad.drive.maxref.xml`, mapping configs (not "presets":
   confusing with pattrstorage) `misc/tc.gamepad.drive.*.json` (`misc` is not in Max's search path: `read` falls back to it).
   `[gamepad]` stick Y is positive up; `move z` positive is backward.
-- `patchers/gamepad.drive.maxpat` — former gen abstraction, kept as the reference for
-  `patchers/gamepad.drive.bench.maxpat` + `javascript/tc.gamepad.bench.js` (verify / run / check_configs / `t <msg>`;
+- `test/` — development files, in the repo but left out of the release archives.
+- `test/gamepad.drive.maxpat` — former gen abstraction, kept as the reference for
+  `test/gamepad.drive.bench.maxpat` + `test/tc.gamepad.bench.js` (verify / run / check_configs / `t <msg>`;
   insert it in debug.maxpat with `script newdefault benchbox 900 650 gamepad.drive.bench` + connect to `bridge`).
-- `javascript/tc.debug.bridge.js` + `patchers/debug.maxpat` — debug/test harness (see Testing).
+- `test/tc.debug.bridge.js` + `test/debug.maxpat` — debug/test harness (see Testing).
 - `help/tc.fpcontrol.maxhelp` — help patch (tabs: basic, objects, rigs, reset, 1st person, 3rd person, ?; tab varnames
   `basic_tab` / `q_tab` are required, otherwise helpstarter.js adds duplicate tabs). Each tab has its own `jit.pworld`,
   enabled by `[active]` (only the visible tab renders; `sel 0` also stops the drives, otherwise they catch up on the elapsed
   time and the target jumps when the tab comes back) and its objects in `[p scene]`. Names are global, so they are prefixed
   per tab: `basic_`, `obj_`, `rig_`, `reset_`, `fp_`, `tp_`. Keyboard / mouse in the demos: `[jit.anim.drive @ui_listen 1]`
-  with an explicit `@drawto`, scaled in `[p keys_mouse]` (its `anim_move` is +/-1 = 30 units/s). Ref `docs/tc.fpcontrol.maxref.xml`. `README.md` — user docs (partly outdated: still describes the
-  old node-swapping approach).
+  with an explicit `@drawto`, scaled in `[p keys_mouse]` (its `anim_move` is +/-1 = 30 units/s). Ref `docs/tc.fpcontrol.maxref.xml`. `README.md` — user docs.
+- `package-info.json` — bump `version` for each release. `.gitattributes` keeps development files (`AGENTS.md`, `CLAUDE.md`, `test/`...)
+  out of the release archives.
 
 ## Rules
 
@@ -113,7 +115,7 @@ Max 9 package (min 9.1.4): first-person control of jit.gl cameras / objects / ji
 
 ## Testing
 
-Ask the user to open `patchers/debug.maxpat` (jit.world `fpdbg`, gamepad, scene, bridge). It contains
+Ask the user to open `test/debug.maxpat` (jit.world `fpdbg`, gamepad, scene, bridge). It contains
 `[node.script tc.debug.bridge.js @autostart 1 @watch 1]` → `[route ctl tp]` → `[v8 tc.controller @camera cam @debug 1]`
 (varname `ctl`) and `[thispatcher]`. The bridge serves HTTP on `127.0.0.1:7474`:
 

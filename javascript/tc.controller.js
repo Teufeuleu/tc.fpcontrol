@@ -1089,6 +1089,7 @@ function set_camera(name) {
 	    ctlr.camera(camera);
 	}
 }
+set_camera.local = 1;
 
 // No argument: back to free
 function set_camera_mode(v) {
@@ -1128,11 +1129,13 @@ function set_target(name) {
 	if (!roles_set_at_init.pitch || world_bangs) pitch_node = target;
 	if (world_bangs) ctlr.apply();
 }
+set_target.local = 1;
 
 function set_targettype(v) {
 	targettype = v > 0 ? 1 : 0;
 	if (world_bangs && target) ctlr.apply(true);
 }
+set_targettype.local = 1;
 
 // No argument: that role is not controlled anymore
 function set_position_node(name) {
@@ -1140,18 +1143,21 @@ function set_position_node(name) {
 	if (!world_bangs) roles_set_at_init.position = true;
 	else ctlr.apply_roles();
 }
+set_position_node.local = 1;
 
 function set_yaw_node(name) {
 	yaw_node = name ? String(name) : "";
 	if (!world_bangs) roles_set_at_init.yaw = true;
 	else ctlr.apply_roles();
 }
+set_yaw_node.local = 1;
 
 function set_pitch_node(name) {
 	pitch_node = name ? String(name) : "";
 	if (!world_bangs) roles_set_at_init.pitch = true;
 	else ctlr.apply_roles();
 }
+set_pitch_node.local = 1;
 
 // Shortcut: the same node receives yaw and pitch (no argument: rotation not controlled)
 function rotation_node(name) {
@@ -1276,6 +1282,7 @@ set_show_bounds.local = 1;
 function set_controlmode(v) {
     controlmode = v > 0 ? 1 : 0;
 }
+set_controlmode.local = 1;
 
 function bang() {
     const t = ctlr.world_transform();
