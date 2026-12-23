@@ -18,7 +18,9 @@ Max 9 package (min 9.1.4): first-person control of jit.gl cameras / objects / ji
   `patchers/gamepad.drive.bench.maxpat` + `javascript/tc.gamepad.bench.js` (verify / run / check_configs / `t <msg>`;
   insert it in debug.maxpat with `script newdefault benchbox 900 650 gamepad.drive.bench` + connect to `bridge`).
 - `javascript/tc.debug.bridge.js` + `patchers/debug.maxpat` — debug/test harness (see Testing).
-- `help/tc.fpcontrol.maxhelp` — help patch. `README.md` — user docs (partly outdated: still describes the
+- `help/tc.fpcontrol.maxhelp` — help patch (tabs: basic, objects, rigs, reset, ?; tab varnames `basic_tab` / `q_tab`
+  are required, otherwise helpstarter.js adds duplicate tabs. Scene in `[p world]`, world `gpw`: `cam`, `torus_&_plato`
+  → `torus_anim` / `plato_anim` → `torus` / `plato`, `model`, `plane`, `dir_light`; names clash with debug.maxpat), ref `docs/tc.fpcontrol.maxref.xml`. `README.md` — user docs (partly outdated: still describes the
   old node-swapping approach).
 
 ## Rules

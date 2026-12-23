@@ -1,0 +1,217 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes'?>
+
+<c74object name='tc.fpcontrol' category='tc.fpcontrol, Jitter, Interaction'>
+
+	<digest>
+		First-person control of cameras and objects, in view space
+	</digest>
+	<description>
+		Moves and turns a camera, a jit.gl object or a <o>jit.anim.node</o> from <m>move</m> / <m>turn</m> / <m>elev</m> messages, like <o>jit.anim.drive</o> (and with its easing), but the way you expect in a game:
+		objects move relative to what you see, cameras stay level, any object can be taken control of by name, and position / yaw / pitch can go to different nodes of a hierarchy.
+	</description>
+
+
+	<!--METADATA-->
+
+	<metadatalist>
+		<metadata name='author'>Théophile Clet</metadata>
+		<metadata name='tag'>tc.fpcontrol</metadata>
+		<metadata name='tag'>jit.anim.drive</metadata>
+		<metadata name='tag'>jit.anim.node</metadata>
+		<metadata name='tag'>camera</metadata>
+		<metadata name='tag'>v8</metadata>
+	</metadatalist>
+
+
+	<!--DISCUSSION-->
+
+	<discussion>
+		Internally, a <o>jit.anim.drive</o> drives a private <o>jit.anim.node</o>. Every frame, its motion is read and applied to the target along axes computed from the current view:
+		<ul>
+			<li>Objects (<at>targettype</at> 0) move and turn in view space: right is right on screen, forward is away from the camera given by <at>camera</at>, whatever the orientation of the object or of its parents. <at>controlmode</at> 1 uses the object's own axes instead.</li>
+			<li>Cameras (<at>targettype</at> 1) turn around the world up axis and pitch around their horizontal right axis, so the horizon never tilts (floating point roll drift is corrected). In walk mode they move on the horizontal plane, <m>elev</m> moves them up and down; with <at>flymode</at> they move where they look. Any object can be steered this way, from its own point of view (a vehicle, a character...).</li>
+			<li>Nothing is re-parented or rewired: the target is set by name, and its changes are written in its parent's space.</li>
+		</ul>
+		A jit.gl object is controlled through its <o>jit.anim.node</o>: its built-in one, or the one given by its <m>anim</m> attribute. In the latter case, every object attached to that node moves with it.
+	</discussion>
+
+
+	<!--INLETS-->
+
+	<inletlist>
+		<inlet id='0' type='message'>
+			<digest>move, turn, elev, control, reset messages, attributes</digest>
+			<description>Connect a <o>tc.gamepad.drive</o>, or send <m>move</m> / <m>turn</m> / <m>elev</m> messages from any source.</description>
+		</inlet>
+	</inletlist>
+
+
+	<!--OUTLETS-->
+
+	<outletlist>
+		<outlet id='0' type='message'>
+			<digest>control: current target, world transform</digest>
+			<description><m>control name</m> when the target changes (<m>control</m> alone when there is none). On <m>bang</m>, the world transform matrix of the controlled node, as a list of 16 floats.</description>
+		</outlet>
+		<outlet id='1' type='message'>
+			<digest>List of controllable objects</digest>
+			<description>On <m>controllable</m>: <m>controllable</m>, then one <m>class name</m> message per object, then <m>done</m>.</description>
+		</outlet>
+	</outletlist>
+
+
+	<!--MESSAGES-->
+
+	<methodlist>
+		<method name="move">
+			<arglist>
+				<arg name="x" type="float" />
+				<arg name="y" type="float" />
+				<arg name="z" type="float" />
+			</arglist>
+			<digest>Set the moving speed</digest>
+			<description>
+				Same as <o>jit.anim.drive</o>: the target keeps moving at that speed until the next <m>move</m> (<m>move 0 0 0</m> stops it). X is right, Y up, Z backward (negative Z moves forward).
+				For a camera in walk mode, X and Z move on the horizontal plane and Y moves along the world up axis.
+			</description>
+		</method>
+		<method name="turn">
+			<arglist>
+				<arg name="x" type="float" />
+				<arg name="y" type="float" />
+				<arg name="z" type="float" />
+			</arglist>
+			<digest>Set the turning speed</digest>
+			<description>
+				Rotation speed around X (pitch), Y (yaw) and Z (roll), until the next <m>turn</m>. Cameras yaw around the world up axis. Roll is only applied to cameras, in walk mode.
+				Objects turn "by their body": the side facing the viewer follows the input. Lights (<o>jit.gl.light</o> controlled by their name) are aimed like a camera instead.
+			</description>
+		</method>
+		<method name="elev">
+			<arglist>
+				<arg name="speed" type="float" />
+			</arglist>
+			<digest>Set the elevation speed</digest>
+			<description>Same as <m>move 0 speed 0</m>.</description>
+		</method>
+		<method name="anim_move">
+			<arglist>
+				<arg name="x" type="float" />
+				<arg name="y" type="float" />
+				<arg name="z" type="float" />
+			</arglist>
+			<digest>Same as move</digest>
+			<description>Same as <m>move</m>, <m>anim_turn</m> same as <m>turn</m>. Accepted so that the output of a <o>jit.anim.drive</o> can be connected directly. A fourth argument is ignored.</description>
+		</method>
+		<method name="control">
+			<arglist>
+				<arg name="name" type="symbol" optional="1" />
+			</arglist>
+			<digest>Control an object</digest>
+			<description>
+				Takes control of the jit.gl object or <o>jit.anim.node</o> with that name, in view space (sets <at>target</at>, <at>targettype</at> 0, and the three role attributes to that name).
+				The current pose becomes the one <m>reset</m> goes back to. Without argument, releases the target.
+			</description>
+		</method>
+		<method name="control_camera">
+			<arglist>
+				<arg name="name" type="symbol" />
+			</arglist>
+			<digest>Control a camera (or anything steered like one)</digest>
+			<description>Same as <m>control</m>, with <at>targettype</at> 1: the target is steered from its own point of view.</description>
+		</method>
+		<method name="rotation_node">
+			<arglist>
+				<arg name="name" type="symbol" optional="1" />
+			</arglist>
+			<digest>Set yaw_node and pitch_node</digest>
+			<description>Sets both <at>yaw_node</at> and <at>pitch_node</at>. Without argument, rotation is not controlled anymore.</description>
+		</method>
+		<method name="reset">
+			<digest>Back to the saved pose</digest>
+			<description>Stops any motion and brings every controlled role back to the pose saved when the target was set (or at the last <m>save_state</m>). Saved poses are in world space.</description>
+		</method>
+		<method name="reset_position">
+			<digest>Back to the saved position</digest>
+			<description>Same as <m>reset</m>, for the position only. <m>reset_yaw</m>, <m>reset_pitch</m> (pitch and roll) and <m>reset_rotation</m> (both) do the same for the rotation.</description>
+		</method>
+		<method name="save_state">
+			<digest>Save the current pose</digest>
+			<description>The current pose becomes the one <m>reset</m> goes back to.</description>
+		</method>
+		<method name="controllable">
+			<digest>List controllable objects</digest>
+			<description>Outputs from the second outlet every jit.gl object and <o>jit.anim.node</o> of the patcher hierarchy that can be controlled. Useful to fill a <o>umenu</o>.</description>
+		</method>
+		<method name="resync">
+			<digest>Find the target and camera again</digest>
+			<description>Resolves the target and the camera again, keeping the saved poses. Send it after changing the <m>anim</m> attribute of the target or of the camera.</description>
+		</method>
+		<method name="bang">
+			<digest>Output the world transform</digest>
+			<description>Outputs from the first outlet the world transform matrix (16 floats) of the controlled node (the deepest role node in a rig).</description>
+		</method>
+	</methodlist>
+
+
+	<!--ATTRIBUTES-->
+
+	<attributelist>
+		<attribute name='camera' get='1' set='1' type='symbol' size='1'>
+			<digest>View for objects</digest>
+			<description>Name of the <o>jit.gl.camera</o> (or <o>jit.anim.node</o>) whose view gives the axes used to move objects in view space. Without it, world axes are used.</description>
+		</attribute>
+		<attribute name='target' get='1' set='1' type='symbol' size='1'>
+			<digest>Controlled object</digest>
+			<description>Name of the jit.gl object or <o>jit.anim.node</o> to control. Setting it also sets <at>position_node</at>, <at>yaw_node</at> and <at>pitch_node</at> to it, except, in the object box, the ones given as attributes too.</description>
+		</attribute>
+		<attribute name='targettype' get='1' set='1' type='int' size='1'>
+			<digest>Object or camera control</digest>
+			<description>0 (Object): moved in view space (or object space, see <at>controlmode</at>). 1 (Camera): steered from its own point of view, see <at>flymode</at>.</description>
+		</attribute>
+		<attribute name='position_node' get='1' set='1' type='symbol' size='1'>
+			<digest>Node receiving the translation</digest>
+			<description>
+				Name of the node that moves: the target, one of its ancestors or one of its descendants. Empty (the message without argument): position is not controlled.
+				The three role nodes must be on a single parent-child chain, e.g. a body node for position and yaw, and a head node, child of the body, for pitch.
+				Orientation (camera heading, object axes) is read from the deepest of them.
+			</description>
+		</attribute>
+		<attribute name='yaw_node' get='1' set='1' type='symbol' size='1'>
+			<digest>Node receiving the yaw</digest>
+			<description>Same as <at>position_node</at>, for the rotation around the up axis.</description>
+		</attribute>
+		<attribute name='pitch_node' get='1' set='1' type='symbol' size='1'>
+			<digest>Node receiving the pitch (and roll)</digest>
+			<description>Same as <at>position_node</at>, for the rotation around the right axis (and the roll of cameras).</description>
+		</attribute>
+		<attribute name='flymode' get='1' set='1' type='int' size='1'>
+			<digest>Fly mode for cameras</digest>
+			<description>0 (default, walk mode): cameras move on the horizontal plane, <m>elev</m> moves them up and down. 1: they move where they look. <m>flymode</m> without argument toggles it.</description>
+		</attribute>
+		<attribute name='controlmode' get='1' set='1' type='int' size='1'>
+			<digest>View space or object space</digest>
+			<description>For objects. 0 (View space, default): axes come from the view of <at>camera</at>. 1 (Object space): the object's own axes, like <o>jit.anim.drive</o> in local mode.</description>
+		</attribute>
+		<attribute name='ease' get='1' set='1' type='float' size='1'>
+			<digest>Easing</digest>
+			<description>Easing of the internal <o>jit.anim.drive</o>: 0 for none, higher values for a smoother start and stop. Default: 0.1.</description>
+		</attribute>
+		<attribute name='show_bounds' get='1' set='1' type='int' size='1'>
+			<digest>Show the controlled object</digest>
+			<description>Draws a box around the controlled object (white for a jit.gl object, magenta for a <o>jit.anim.node</o>). Not drawn for cameras. Default: 1.</description>
+		</attribute>
+	</attributelist>
+
+
+	<!--SEEALSO-->
+
+	<seealsolist>
+		<seealso name='tc.gamepad.drive' />
+		<seealso name='jit.anim.drive' />
+		<seealso name='jit.anim.node' />
+		<seealso name='jit.gl.camera' />
+		<seealso name='jit.world' />
+	</seealsolist>
+
+</c74object>
