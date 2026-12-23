@@ -9,7 +9,7 @@
             "modernui": 1
         },
         "classnamespace": "box",
-        "rect": [ 190.0, 186.0, 900.0, 800.0 ],
+        "rect": [ 100.0, 100.0, 900.0, 800.0 ],
         "default_fontsize": 13.0,
         "gridsize": [ 5.0, 5.0 ],
         "showrootpatcherontab": 0,
@@ -3734,7 +3734,7 @@
                             "modernui": 1
                         },
                         "classnamespace": "box",
-                        "rect": [ 190.0, 212.0, 900.0, 774.0 ],
+                        "rect": [ 0.0, 26.0, 900.0, 774.0 ],
                         "default_fontsize": 13.0,
                         "gridsize": [ 5.0, 5.0 ],
                         "showontab": 1,
@@ -3813,7 +3813,7 @@
                                     "auto_handle": 0,
                                     "depthbuffer": 1,
                                     "doublebuffer": 1,
-                                    "enable": 1,
+                                    "enable": 0,
                                     "erase_color": [ 0.45, 0.6, 0.75, 1.0 ],
                                     "fps": 60.0,
                                     "fsaa": 1,
@@ -4523,7 +4523,7 @@
                             "modernui": 1
                         },
                         "classnamespace": "box",
-                        "rect": [ 0.0, 26.0, 900.0, 774.0 ],
+                        "rect": [ 100.0, 126.0, 900.0, 774.0 ],
                         "default_fontsize": 13.0,
                         "gridsize": [ 5.0, 5.0 ],
                         "showontab": 1,
@@ -4583,7 +4583,19 @@
                                         "classnamespace": "box",
                                         "rect": [ 84.0, 144.0, 1000.0, 755.0 ],
                                         "integercoordinates": 1,
+                                        "visible": 1,
                                         "boxes": [
+                                            {
+                                                "box": {
+                                                    "id": "obj-4",
+                                                    "maxclass": "newobj",
+                                                    "numinlets": 2,
+                                                    "numoutlets": 2,
+                                                    "outlettype": [ "", "" ],
+                                                    "patching_rect": [ 50.0, 267.0, 187.0, 22.0 ],
+                                                    "text": "substitute anim_turn camera_turn"
+                                                }
+                                            },
                                             {
                                                 "box": {
                                                     "id": "obj-5",
@@ -4602,7 +4614,7 @@
                                                     "numinlets": 2,
                                                     "numoutlets": 1,
                                                     "outlettype": [ "" ],
-                                                    "patching_rect": [ 50.0, 192.0, 173.0, 22.0 ],
+                                                    "patching_rect": [ 73.0, 186.0, 173.0, 22.0 ],
                                                     "text": "vexpr $f1 * $f2 @scalarmode 1"
                                                 }
                                             },
@@ -4613,7 +4625,7 @@
                                                     "numinlets": 2,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 50.0, 151.0, 55.0, 22.0 ],
+                                                    "patching_rect": [ 73.0, 145.0, 55.0, 22.0 ],
                                                     "text": "zl.slice 3"
                                                 }
                                             },
@@ -4624,7 +4636,7 @@
                                                     "numinlets": 1,
                                                     "numoutlets": 1,
                                                     "outlettype": [ "" ],
-                                                    "patching_rect": [ 50.0, 227.0, 123.0, 22.0 ],
+                                                    "patching_rect": [ 73.0, 221.0, 123.0, 22.0 ],
                                                     "text": "prepend camera_turn"
                                                 }
                                             },
@@ -4635,7 +4647,7 @@
                                                     "numinlets": 2,
                                                     "numoutlets": 2,
                                                     "outlettype": [ "", "" ],
-                                                    "patching_rect": [ 50.0, 100.0, 93.0, 22.0 ],
+                                                    "patching_rect": [ 73.0, 94.0, 93.0, 22.0 ],
                                                     "text": "route anim_turn"
                                                 }
                                             },
@@ -4664,12 +4676,6 @@
                                             }
                                         ],
                                         "lines": [
-                                            {
-                                                "patchline": {
-                                                    "destination": [ "obj-34", 0 ],
-                                                    "source": [ "obj-1", 0 ]
-                                                }
-                                            },
                                             {
                                                 "patchline": {
                                                     "destination": [ "obj-2", 0 ],
@@ -4703,7 +4709,27 @@
                                             {
                                                 "patchline": {
                                                     "destination": [ "obj-14", 0 ],
+                                                    "order": 0,
                                                     "source": [ "obj-33", 0 ]
+                                                }
+                                            },
+                                            {
+                                                "patchline": {
+                                                    "destination": [ "obj-4", 0 ],
+                                                    "order": 1,
+                                                    "source": [ "obj-33", 0 ]
+                                                }
+                                            },
+                                            {
+                                                "patchline": {
+                                                    "destination": [ "obj-34", 0 ],
+                                                    "source": [ "obj-4", 1 ]
+                                                }
+                                            },
+                                            {
+                                                "patchline": {
+                                                    "destination": [ "obj-34", 0 ],
+                                                    "source": [ "obj-4", 0 ]
                                                 }
                                             }
                                         ]
@@ -4787,7 +4813,7 @@
                                     "auto_handle": 0,
                                     "depthbuffer": 1,
                                     "doublebuffer": 1,
-                                    "enable": 0,
+                                    "enable": 1,
                                     "erase_color": [ 0.75, 0.6, 0.5, 1.0 ],
                                     "fps": 60.0,
                                     "fsaa": 1,
@@ -5750,8 +5776,8 @@
                                     "numinlets": 1,
                                     "numoutlets": 2,
                                     "outlettype": [ "", "" ],
-                                    "patching_rect": [ 340.0, 561.0, 421.0, 23.0 ],
-                                    "text": "jit.anim.drive @drawto fphelp_third @ui_listen 1 @ease 0.1 @speed 13"
+                                    "patching_rect": [ 340.0, 561.0, 414.0, 23.0 ],
+                                    "text": "jit.anim.drive @drawto fphelp_third @ui_listen 1 @ease 0.1 @speed 5"
                                 }
                             }
                         ],

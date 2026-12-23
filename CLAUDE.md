@@ -41,6 +41,12 @@ Max 9 package (min 9.1.4): first-person control of jit.gl cameras / objects / ji
   `parent`). Two channels: `ctlr.input` (`fp_acc_node_<instance>`, move / turn) and `ctlr.cam_input`
   (`fp_cam_acc_node_<instance>`, camera_move / camera_turn). Each frame `InputChannel.flush()` reads its `position` and `rotate` (angle-axis, degrees), resets
   it, and `Controller.update()` applies the delta to the target. This keeps the drive's easing/speed/units.
+  `anim_move` / `anim_turn` `x y z delta` (output of an external jit.anim.drive) bypass our drive: `x*delta...` is
+  added to the next `flush()`, without easing. Always set speeds through `InputChannel.move/turn` (they are remembered).
+- **Pauses** (`handle_pause`): a drive that wasn't updated (disabled world) applies its speed over the whole elapsed time
+  on the next frame. After 500 ms without a frame, the drives are reset (`anim_reset`), then given their last speeds
+  back one frame later (`anim_reset` is deferred to the drive's next update and cancels any `move` sent before it). The input
+  of both frames is dropped.
 - **Frame hook**: a JitterListener on the context root (`set_root` / `ctx_callback`). `update()` runs only for the first
   event name seen (`frame_event`, in practice "swap"), otherwise updates are doubled/stale. The first frame sets
   `world_bangs`, applies the camera and the target.

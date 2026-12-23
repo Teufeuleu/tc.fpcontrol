@@ -122,9 +122,26 @@
 				<arg name="x" type="float" />
 				<arg name="y" type="float" />
 				<arg name="z" type="float" />
+				<arg name="delta" type="float" optional="1" />
 			</arglist>
-			<digest>Same as move</digest>
-			<description>Same as <m>move</m>, <m>anim_turn</m> same as <m>turn</m>. Accepted so that the output of a <o>jit.anim.drive</o> can be connected directly. A fourth argument is ignored.</description>
+			<digest>Move the target by the output of a jit.anim.drive</digest>
+			<description>
+				Accepts the output of a <o>jit.anim.drive</o> directly. Unlike <m>move</m>, this isn't a speed: the target moves once, by X Y Z multiplied by the fourth argument (default: 1), in units.
+				<at>ease</at> doesn't apply, use the speed and easing attributes of the <o>jit.anim.drive</o>.
+			</description>
+		</method>
+		<method name="anim_turn">
+			<arglist>
+				<arg name="x" type="float" />
+				<arg name="y" type="float" />
+				<arg name="z" type="float" />
+				<arg name="delta" type="float" optional="1" />
+			</arglist>
+			<digest>Turn the target by the output of a jit.anim.drive</digest>
+			<description>
+				Accepts the output of a <o>jit.anim.drive</o> directly. Unlike <m>turn</m>, this isn't a speed: the target turns once, by X Y Z multiplied by the fourth argument (default: 1), in degrees.
+				<at>ease</at> doesn't apply, use the speed and easing attributes of the <o>jit.anim.drive</o>.
+			</description>
 		</method>
 		<method name="control">
 			<arglist>
@@ -230,7 +247,7 @@
 		</attribute>
 		<attribute name='ease' get='1' set='1' type='float' size='1'>
 			<digest>Easing</digest>
-			<description>Easing of the internal <o>jit.anim.drive</o> objects (target and camera): 0 for none, higher values for a smoother start and stop. Default: 0.1.</description>
+			<description>Easing of the internal <o>jit.anim.drive</o> objects (target and camera): 0 for none, higher values for a smoother start and stop. Doesn't apply to <m>anim_move</m> / <m>anim_turn</m>. Default: 0.1.</description>
 		</attribute>
 		<attribute name='show_bounds' get='1' set='1' type='int' size='1'>
 			<digest>Show the controlled object</digest>

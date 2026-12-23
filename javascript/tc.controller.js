@@ -28,6 +28,9 @@ The target is never re-parented. Instead:
   since the last frame, reset it to identity, and apply that delta to the real target,
   using axes computed from the *current* orientation of the target (or of the camera).
 - The result is written back to the target in its parent's space.
+- The output of an external jit.anim.drive (anim_move / anim_turn) is already eased and timed: it skips
+  our own drive and is added as is to the delta of the frame (see InputChannel.add_move / add_turn).
+- While the context isn't rendering, nothing should move: see "PAUSES" at the end of this file.
 
 The camera (`camera` attribute) has its own input, camera_move / camera_turn, with its own drive and
 accumulator (see InputChannel), so one stick can move the target and another one the camera.
@@ -39,7 +42,7 @@ localtoworld_quat, worldtolocal, worldtolocal_quat, rotate), plain vector maths 
 Targets are always resolved to a jit.anim.node (see Target). A jit.gl object's transform
 attributes are forwarded to the node returned by its `getanim` - its built-in node, or the
 user-attached one if any - so controlling a gl object means controlling that node.
-Note: if several objects share a user node, controlling one of them moves them all.
+Note: a node only takes one gl object, but whatever is attached to its child nodes moves with it.
 */
 
 autowatch = 1;
@@ -255,6 +258,7 @@ class Target {
         this.cls = "";
         this.node_name = "";
         this.node = null; // jit.proxy of the jit.anim.node we read from and write to
+        this.gl = null;   // jit.proxy of the jit.gl object, if that's what `name` is
         this.last_right_h = new FF_Vector(1, 0, 0); // last valid horizontal right vector, see heading_axes()
         this.valid = this.resolve();
     }
@@ -262,6 +266,7 @@ class Target {
     // A jit.gl object's transform attributes are forwarded to the node returned by its `getanim`,
     // whether that's its built-in node or a user-attached one: so we always work on that node.
     resolve() {
+        this.free();
         if (!this.name) return false;
         const p = make_proxy(this.name);
         const cls = p.class;
@@ -271,12 +276,25 @@ class Target {
         } else if (cls && is_controllable(cls)) {
             node_name = as_name(p.send("getanim"));
         }
-        p.freepeer();
-        if (!node_name) return false;
+        if (!node_name) {
+            p.freepeer();
+            return false;
+        }
+        if (cls === "jit_anim_node") p.freepeer();
+        else this.gl = p;
         this.cls = cls;
         this.node_name = node_name;
         this.node = make_proxy(node_name);
         return true;
+    }
+
+    // Has our jit.gl object been attached to another node since resolve()?
+    // Happens when its @anim changes, but also when a patch opens: a node connected with a patch cord
+    // is only attached a few frames after the world starts, until then we get the built-in node.
+    reattached() {
+        if (!this.gl) return false;
+        const node_name = as_name(this.gl.send("getanim"));
+        return !!node_name && node_name !== this.node_name;
     }
 
     // Names of our node and all its ancestors, from the node up to the root
@@ -383,6 +401,8 @@ class Target {
     free() {
         if (this.node) this.node.freepeer();
         this.node = null;
+        if (this.gl) this.gl.freepeer();
+        this.gl = null;
     }
 }
 
@@ -411,9 +431,37 @@ class InputChannel {
         this.drive.drawto = drawto;
         this.drive.ease = ease;
         this.drive.targetname = node_name;
+
+        // Last speeds asked for, given back to the drive by resume()
+        this.move_speed = [0, 0, 0];
+        this.turn_speed = [0, 0, 0];
+
+        // Displacements received since the last flush, see add_move() / add_turn()
+        this.added_pos = new FF_Vector(0, 0, 0);
+        this.added_rot = new FF_Vector(0, 0, 0);
     }
 
-    // Read and reset what the drive did to the accumulator since last call.
+    // Speeds, eased by our drive
+    move(x = 0, y = 0, z = 0) {
+        this.move_speed = [x, y, z];
+        this.drive.move(x, y, z);
+    }
+
+    turn(x = 0, y = 0, z = 0) {
+        this.turn_speed = [x, y, z];
+        this.drive.turn(x, y, z);
+    }
+
+    // Displacements (units / degrees), applied as is on the next frame: no speed, no easing
+    add_move(x, y, z) {
+        this.added_pos.add(new FF_Vector(x, y, z));
+    }
+
+    add_turn(x, y, z) {
+        this.added_rot.add(new FF_Vector(x, y, z));
+    }
+
+    // Read and reset what the drive did to the accumulator since last call, plus the added displacements.
     // d_rot is a rotation vector (axis * degrees)
     flush() {
         const d_pos = new FF_Vector(as_vec(this.node.position, [0, 0, 0]));
@@ -429,14 +477,33 @@ class InputChannel {
         }
         this.node.position = [0, 0, 0];
         this.node.quat = [0, 0, 0, 1];
+        d_pos.add(this.added_pos);
+        d_rot.add(this.added_rot);
+        this.added_pos.set(0, 0, 0);
+        this.added_rot.set(0, 0, 0);
         return { d_pos, d_rot };
     }
 
     // Stop any ongoing motion
     stop() {
-        this.drive.move(0, 0, 0);
-        this.drive.turn(0, 0, 0);
+        this.move(0, 0, 0);
+        this.turn(0, 0, 0);
         this.flush();
+    }
+
+    // After a pause: the drive would apply its speed over the whole time it wasn't updated.
+    // Resetting it makes it forget that time. anim_reset only takes effect on the drive's next update, and cancels
+    // the speeds set before that: so they are given back on the next frame, by resume().
+    reset_drive() {
+        this.drive.anim_reset();
+        this.flush();
+    }
+
+    // The frame after reset_drive(): start again from now, at the last speeds asked for
+    resume() {
+        this.flush();
+        this.drive.move(...this.move_speed);
+        this.drive.turn(...this.turn_speed);
     }
 
     free() {
@@ -725,8 +792,29 @@ class Controller {
         this.cam.translate(pos.subNew(new FF_Vector(this.cam.world().pos)));
     }
 
+    // Switches to the new nodes of the jit.gl objects that were attached to another one, see Target.reattached().
+    // What moves from now on is the new node, so its current pose becomes the saved one.
+    follow_attachments() {
+        const cam = this.cam && this.cam.reattached();
+        const target = this.target && this.target.reattached();
+        const roles = Object.values(this.roles).some((t) => t && t.reattached());
+        if (!cam && !target && !roles) return;
+        this.stop_follow();
+        if (cam) this.cam.resolve();
+        if (target) this.target.resolve();
+        if (target || roles) this.apply_roles();
+        this.set_bounds();
+        if (cam) {
+            this.save_camera();
+        } else if (target && this.cam_saved) {
+            // The camera didn't change: only its offset from the target did
+            this.cam_saved.offset = new FF_Vector(this.cam_saved.pos).subNew(new FF_Vector(this.target.world().pos));
+        }
+    }
+
     // Called every frame
     update() {
+        this.follow_attachments();
         const input = this.input.flush();
         const cam_input = this.cam_input.flush();
         const cam_is_target = this.camera_is_target();
@@ -878,24 +966,35 @@ class Controller {
     }
 
 	move(x, y, z) {
-		this.input.drive.move(x, y, z);
+		this.input.move(x, y, z);
 	}
 
 	turn(x, y, z) {
-		this.input.drive.turn(x, y, z);
+		this.input.turn(x, y, z);
 	}
 
 	camera_move(x, y, z) {
-		this.cam_input.drive.move(x, y, z);
+		this.cam_input.move(x, y, z);
 	}
 
 	camera_turn(x, y, z) {
-		this.cam_input.drive.turn(x, y, z);
+		this.cam_input.turn(x, y, z);
 	}
 
 	elev(y) {
-		this.input.drive.move(0, y, 0);
+		this.input.move(0, y, 0);
 	}
+
+    // The context renders again after a pause: see handle_pause()
+    reset_drives() {
+        this.input.reset_drive();
+        this.cam_input.reset_drive();
+    }
+
+    resume_input() {
+        this.input.resume();
+        this.cam_input.resume();
+    }
 
 	set_flymode(v) {
 		// When enabled, the camera can move toward any direction it faces.
@@ -922,7 +1021,8 @@ class Controller {
         this.reset_position();
 	}
 
-    // Re-resolve targets, e.g. after the user changed the @anim of the target or the camera
+    // Re-resolve targets, e.g. after an object was deleted and created again with the same name
+    // (a change of @anim is detected, see follow_attachments)
 	resync() {
         if (this.cam) {
             const name = this.cam.name;
@@ -1145,11 +1245,14 @@ function elev(v) {
 	ctlr.elev(v);
 }
 
-function anim_move(x, y, z, t) {
-    ctlr.move(x, y, z);
+// Output of an external jit.anim.drive: t is the delta to multiply x y z by. The drive already does the
+// easing, so the result is applied directly, whatever our `ease`.
+function anim_move(x, y, z, t = 1) {
+	ctlr.input.add_move(x * t, y * t, z * t);
 }
-function anim_turn(x, y, z, t) {
-    ctlr.turn(x, y, z);
+
+function anim_turn(x, y, z, t = 1) {
+	ctlr.input.add_turn(x * t, y * t, z * t);
 }
 
 function set_ease(v) {
@@ -1308,6 +1411,32 @@ function set_root(new_root) {
 }
 set_root.local = 1;
 
+// PAUSES
+// While the context isn't rendering (e.g. a disabled jit.world) we get no event and the drives aren't
+// updated, but messages still come in. On the first frame after that, a drive applies its speed over the
+// whole elapsed time, and the target jumps. So on that frame we reset the drives and drop what was received
+// meanwhile, and on the next one we give them their speeds back. That next frame's input is dropped too: a drive
+// may be updated after us in a given frame, in which case its jump only gets here one frame later.
+const PAUSE_MS = 500; // no frame for that long: the context was paused
+let last_frame_time = 0;
+let last_interval = 0;
+let resuming = false; // drives were reset on the last frame
+function handle_pause() {
+    const now = Date.now();
+    const interval = now - last_frame_time; // huge on the very first frame, which is handled the same way
+    // Consecutive long intervals are a slow rendering (e.g. offline capture), not a pause
+    if (interval > PAUSE_MS && last_interval <= PAUSE_MS) {
+        ctlr.reset_drives();
+        resuming = true;
+    } else if (resuming) {
+        ctlr.resume_input();
+        resuming = false;
+    }
+    last_frame_time = now;
+    last_interval = interval;
+}
+handle_pause.local = 1;
+
 function ctx_callback(event) {
     switch (event.eventname) {
         case "swap": case "draw":
@@ -1320,7 +1449,10 @@ function ctx_callback(event) {
             // Update once per frame only: reading world transforms twice in the same frame
             // could give stale values, and the second write would cancel the first.
             if (!frame_event) frame_event = event.eventname;
-            if (event.eventname === frame_event) ctlr.update();
+            if (event.eventname === frame_event) {
+                handle_pause();
+                ctlr.update();
+            }
             break;
         default:
             break;
