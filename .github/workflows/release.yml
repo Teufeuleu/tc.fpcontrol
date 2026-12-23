@@ -1,4 +1,5 @@
-# Publishes a GitHub release, with the package as a zip, when a version tag is pushed (1.0.0 or v1.0.0)
+# Publishes a release, with the package as a zip, when a version tag is pushed (1.0.0 or v1.0.0).
+# Runs on GitHub and on Gitea (which also reads .github/workflows): each one publishes its own release.
 name: Release
 
 on:
@@ -12,8 +13,6 @@ permissions:
 
 jobs:
   release:
-    # Gitea can run the workflows of this folder too: only release from GitHub
-    if: github.server_url == 'https://github.com'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -30,7 +29,19 @@ jobs:
       - name: Build the zip
         run: git archive --format=zip --prefix=tc.fpcontrol/ -o tc.fpcontrol.zip HEAD
 
-      - name: Publish the release
+      - name: Publish the release (GitHub)
+        if: github.server_url == 'https://github.com'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" tc.fpcontrol.zip --verify-tag --title "tc.fpcontrol $GITHUB_REF_NAME" --generate-notes
+
+      - name: Publish the release (Gitea)
+        if: github.server_url != 'https://github.com'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          api="$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY/releases"
+          id=$(jq -n --arg tag "$GITHUB_REF_NAME" '{tag_name: $tag, name: "tc.fpcontrol \($tag)"}' |
+            curl -sS --fail-with-body -H "Authorization: token $TOKEN" -H "Content-Type: application/json" -d @- "$api" |
+            jq -er .id)
+          curl -sS --fail-with-body -H "Authorization: token $TOKEN" -F "attachment=@tc.fpcontrol.zip" "$api/$id/assets?name=tc.fpcontrol.zip"

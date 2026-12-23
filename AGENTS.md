@@ -26,7 +26,7 @@ Max 9 package (min 9.1.4): first-person control of jit.gl cameras / objects / ji
   per tab: `basic_`, `obj_`, `rig_`, `reset_`, `fp_`, `tp_`. Keyboard / mouse in the demos: `[jit.anim.drive @ui_listen 1]`
   with an explicit `@drawto`, scaled in `[p keys_mouse]` (its `anim_move` is +/-1 = 30 units/s). Ref `docs/tc.fpcontrol.maxref.xml`. `README.md` — user docs.
 - `package-info.json` — bump `version` for each release, then push a tag with the same version (`1.0.0` or
-  `v1.0.0`): `.github/workflows/release.yml` publishes the GitHub release and its zip. `.gitattributes` keeps development files (`AGENTS.md`, `CLAUDE.md`, `test/`...)
+  `v1.0.0`): `.github/workflows/release.yml` publishes the release and its zip, on GitHub and on Gitea. `.gitattributes` keeps development files (`AGENTS.md`, `CLAUDE.md`, `test/`...)
   out of the release archives.
 
 ## Rules
