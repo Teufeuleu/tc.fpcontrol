@@ -41,7 +41,7 @@ Have a look at the help patches for working examples of all this, including firs
 
 You need Max 9.1.4 or later.
 
-[Download](https://github.com/Teufeuleu/tc.fpcontrol/releases/latest) the source code (zip) of the latest release, unzip the archive in your Max packages folder (Documents/Max 9/Packages), and restart Max.
+[Download](https://github.com/Teufeuleu/tc.fpcontrol/releases/latest/download/tc.fpcontrol.zip) the latest release, unzip the archive in your Max packages folder (Documents/Max 9/Packages), and restart Max.
 
 ## License
 

@@ -25,7 +25,8 @@ Max 9 package (min 9.1.4): first-person control of jit.gl cameras / objects / ji
   time and the target jumps when the tab comes back) and its objects in `[p scene]`. Names are global, so they are prefixed
   per tab: `basic_`, `obj_`, `rig_`, `reset_`, `fp_`, `tp_`. Keyboard / mouse in the demos: `[jit.anim.drive @ui_listen 1]`
   with an explicit `@drawto`, scaled in `[p keys_mouse]` (its `anim_move` is +/-1 = 30 units/s). Ref `docs/tc.fpcontrol.maxref.xml`. `README.md` — user docs.
-- `package-info.json` — bump `version` for each release. `.gitattributes` keeps development files (`AGENTS.md`, `CLAUDE.md`, `test/`...)
+- `package-info.json` — bump `version` for each release, then push a tag with the same version (`1.0.0` or
+  `v1.0.0`): `.github/workflows/release.yml` publishes the GitHub release and its zip. `.gitattributes` keeps development files (`AGENTS.md`, `CLAUDE.md`, `test/`...)
   out of the release archives.
 
 ## Rules

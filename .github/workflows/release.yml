@@ -1,0 +1,36 @@
+# Publishes a GitHub release, with the package as a zip, when a version tag is pushed (1.0.0 or v1.0.0)
+name: Release
+
+on:
+  push:
+    tags:
+      - "[0-9]*"
+      - "v[0-9]*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    # Gitea can run the workflows of this folder too: only release from GitHub
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check that the tag matches the version in package-info.json
+        run: |
+          version=$(jq -r .version package-info.json)
+          if [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match version $version in package-info.json"
+            exit 1
+          fi
+
+      # Files marked export-ignore in .gitattributes are left out
+      - name: Build the zip
+        run: git archive --format=zip --prefix=tc.fpcontrol/ -o tc.fpcontrol.zip HEAD
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" tc.fpcontrol.zip --verify-tag --title "tc.fpcontrol $GITHUB_REF_NAME" --generate-notes
