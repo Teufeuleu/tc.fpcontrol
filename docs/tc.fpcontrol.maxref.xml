@@ -32,7 +32,7 @@
 			<li>Cameras (<at>targettype</at> 1) turn around the world up axis and pitch around their horizontal right axis, so the horizon never tilts (floating point roll drift is corrected). In walk mode they move on the horizontal plane, <m>elev</m> moves them up and down; with <at>flymode</at> they move where they look. Any object can be steered this way, from its own point of view (a vehicle, a character...).</li>
 			<li>Nothing is re-parented or rewired: the target is set by name, and its changes are written in its parent's space.</li>
 		</ul>
-		A jit.gl object is controlled through its <o>jit.anim.node</o>: its built-in one, or the one given by its <m>anim</m> attribute. In the latter case, every object attached to that node moves with it.
+		A jit.gl object is controlled through its <o>jit.anim.node</o>: its built-in one, or the one given by its <m>anim</m> attribute. In the latter case, the child nodes of that node, and the objects attached to them, move with it.
 	</discussion>
 
 
@@ -172,7 +172,7 @@
 		</method>
 		<method name="resync">
 			<digest>Find the target and camera again</digest>
-			<description>Resolves the target and the camera again, keeping the saved poses. Send it after changing the <m>anim</m> attribute of the target or of the camera.</description>
+			<description>Resolves the target and the camera again, keeping the saved poses. Send it if one of them was deleted and created again with the same name. A change of their <m>anim</m> attribute is detected without it.</description>
 		</method>
 		<method name="bang">
 			<digest>Output the world transform</digest>

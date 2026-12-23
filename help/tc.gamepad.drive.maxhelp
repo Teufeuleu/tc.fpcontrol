@@ -9,7 +9,7 @@
             "modernui": 1
         },
         "classnamespace": "box",
-        "rect": [ 100.0, 100.0, 760.0, 746.0 ],
+        "rect": [ 537.0, 100.0, 760.0, 747.0 ],
         "showrootpatcherontab": 0,
         "showontab": 0,
         "integercoordinates": 1,
@@ -60,7 +60,7 @@
                             "modernui": 1
                         },
                         "classnamespace": "box",
-                        "rect": [ 100.0, 126.0, 760.0, 720.0 ],
+                        "rect": [ 0.0, 26.0, 760.0, 721.0 ],
                         "default_fontsize": 13.0,
                         "gridsize": [ 5.0, 5.0 ],
                         "showontab": 1,
@@ -299,6 +299,7 @@
                             },
                             {
                                 "box": {
+                                    "dontreplace": 1,
                                     "id": "obj-21",
                                     "maxclass": "message",
                                     "numinlets": 2,
@@ -310,6 +311,7 @@
                             },
                             {
                                 "box": {
+                                    "dontreplace": 1,
                                     "id": "obj-22",
                                     "maxclass": "message",
                                     "numinlets": 2,
@@ -341,6 +343,7 @@
                             },
                             {
                                 "box": {
+                                    "dontreplace": 1,
                                     "id": "obj-25",
                                     "maxclass": "message",
                                     "numinlets": 2,
@@ -509,7 +512,7 @@
                             "modernui": 1
                         },
                         "classnamespace": "box",
-                        "rect": [ 0.0, 26.0, 760.0, 720.0 ],
+                        "rect": [ 0.0, 26.0, 760.0, 721.0 ],
                         "default_fontsize": 13.0,
                         "gridsize": [ 5.0, 5.0 ],
                         "showontab": 1,
@@ -888,13 +891,14 @@
                             },
                             {
                                 "box": {
+                                    "dontreplace": 1,
                                     "id": "obj-34",
                                     "maxclass": "message",
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
                                     "patching_rect": [ 10.0, 649.0, 300.0, 23.0 ],
-                                    "text": "move 0 0 -0.000012"
+                                    "text": "move -0.001575 0 -0.001575"
                                 }
                             },
                             {
@@ -909,6 +913,7 @@
                             },
                             {
                                 "box": {
+                                    "dontreplace": 1,
                                     "id": "obj-36",
                                     "maxclass": "message",
                                     "numinlets": 2,
@@ -1076,12 +1081,45 @@
                             "modernui": 1
                         },
                         "classnamespace": "box",
-                        "rect": [ 0.0, 26.0, 760.0, 720.0 ],
+                        "rect": [ 537.0, 126.0, 760.0, 721.0 ],
                         "default_fontsize": 13.0,
                         "gridsize": [ 5.0, 5.0 ],
                         "showontab": 1,
                         "integercoordinates": 1,
                         "boxes": [
+                            {
+                                "box": {
+                                    "id": "obj-21",
+                                    "maxclass": "comment",
+                                    "numinlets": 1,
+                                    "numoutlets": 0,
+                                    "patching_rect": [ 441.0, 265.0, 101.0, 21.0 ],
+                                    "text": "default mapping"
+                                }
+                            },
+                            {
+                                "box": {
+                                    "id": "obj-19",
+                                    "maxclass": "message",
+                                    "numinlets": 2,
+                                    "numoutlets": 1,
+                                    "outlettype": [ "" ],
+                                    "patching_rect": [ 72.0, 652.0, 234.0, 23.0 ],
+                                    "text": "read tc.gamepad.drive.thirdperson.json"
+                                }
+                            },
+                            {
+                                "box": {
+                                    "dontreplace": 1,
+                                    "id": "obj-18",
+                                    "maxclass": "message",
+                                    "numinlets": 2,
+                                    "numoutlets": 1,
+                                    "outlettype": [ "" ],
+                                    "patching_rect": [ 490.0, 433.0, 220.0, 23.0 ],
+                                    "text": "turn 0.01181 0.01181 0"
+                                }
+                            },
                             {
                                 "box": {
                                     "border": 0,
@@ -1115,7 +1153,7 @@
                                     "maxclass": "comment",
                                     "numinlets": 1,
                                     "numoutlets": 0,
-                                    "patching_rect": [ 10.0, 106.0, 530.0, 94.0 ],
+                                    "patching_rect": [ 10.0, 106.0, 466.0, 94.0 ],
                                     "text": "In a third-person view, the left stick moves the player and the right stick turns the camera around it.\nMap the right stick to camera_turn and the triggers to camera_move, and connect the object to a single [tc.fpcontrol @camera_mode 1]: move controls its target, camera_turn and camera_move the object given by its camera attribute."
                                 }
                             },
@@ -1126,7 +1164,7 @@
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 10.0, 224.0, 234.0, 23.0 ],
+                                    "patching_rect": [ 101.0, 235.0, 234.0, 23.0 ],
                                     "text": "read tc.gamepad.drive.thirdperson.json"
                                 }
                             },
@@ -1137,18 +1175,19 @@
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 355.0, 224.0, 230.0, 23.0 ],
+                                    "patching_rect": [ 441.0, 235.0, 230.0, 23.0 ],
                                     "text": "read tc.gamepad.drive.firstperson.json"
                                 }
                             },
                             {
                                 "box": {
                                     "id": "obj-6",
+                                    "linecount": 2,
                                     "maxclass": "comment",
                                     "numinlets": 1,
                                     "numoutlets": 0,
-                                    "patching_rect": [ 10.0, 249.0, 379.0, 21.0 ],
-                                    "text": "the same mapping from a config file, and back to the default one"
+                                    "patching_rect": [ 101.0, 265.0, 255.0, 36.0 ],
+                                    "text": "the same mapping as in attributes below, but from a config file"
                                 }
                             },
                             {
@@ -1158,7 +1197,7 @@
                                     "numinlets": 1,
                                     "numoutlets": 3,
                                     "outlettype": [ "", "", "" ],
-                                    "patching_rect": [ 10.0, 284.0, 63.0, 23.0 ],
+                                    "patching_rect": [ 10.0, 235.0, 63.0, 23.0 ],
                                     "text": "gamepad"
                                 }
                             },
@@ -1170,12 +1209,12 @@
                                     "numinlets": 1,
                                     "numoutlets": 3,
                                     "outlettype": [ "", "", "" ],
-                                    "patching_rect": [ 10.0, 319.0, 470.0, 23.0 ],
+                                    "patching_rect": [ 10.0, 319.0, 482.0, 23.0 ],
                                     "saved_object_attributes": {
                                         "embed": 0,
                                         "parameter_enable": 0
                                     },
-                                    "text": "tc.gamepad.drive @rstick_map camera_turn -y x @triggers_map camera_move -z",
+                                    "text": "tc.gamepad.drive @rstick_map camera_turn y -x @triggers_map camera_move -z",
                                     "textfile": {
                                         "filename": "tc.gamepad.drive.js",
                                         "flags": 0,
@@ -1191,7 +1230,7 @@
                                     "maxclass": "comment",
                                     "numinlets": 1,
                                     "numoutlets": 0,
-                                    "patching_rect": [ 10.0, 349.0, 521.0, 36.0 ],
+                                    "patching_rect": [ 10.0, 349.0, 561.0, 36.0 ],
                                     "text": "rstick_map camera_turn -y x: same axes as turn, for the camera.\ntriggers_map camera_move -z: the right trigger moves the camera closer (-z), the left one away."
                                 }
                             },
@@ -1208,35 +1247,38 @@
                             },
                             {
                                 "box": {
+                                    "dontreplace": 1,
                                     "id": "obj-11",
                                     "maxclass": "message",
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 490.0, 469.0, 220.0, 23.0 ],
+                                    "patching_rect": [ 490.0, 512.0, 220.0, 23.0 ],
                                     "text": "0 0 0"
                                 }
                             },
                             {
                                 "box": {
+                                    "dontreplace": 1,
                                     "id": "obj-12",
                                     "maxclass": "message",
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 10.0, 469.0, 220.0, 23.0 ],
-                                    "text": "0 0 -0.000012"
+                                    "patching_rect": [ 10.0, 512.0, 220.0, 23.0 ],
+                                    "text": "-0.001575 0 -0.001575"
                                 }
                             },
                             {
                                 "box": {
+                                    "dontreplace": 1,
                                     "id": "obj-13",
                                     "maxclass": "message",
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 250.0, 469.0, 220.0, 23.0 ],
-                                    "text": "0 0 0"
+                                    "patching_rect": [ 250.0, 512.0, 220.0, 23.0 ],
+                                    "text": "0.01181 0.01181 0"
                                 }
                             },
                             {
@@ -1245,7 +1287,7 @@
                                     "maxclass": "comment",
                                     "numinlets": 1,
                                     "numoutlets": 0,
-                                    "patching_rect": [ 10.0, 494.0, 230.0, 21.0 ],
+                                    "patching_rect": [ 10.0, 537.0, 230.0, 21.0 ],
                                     "text": "move: the target (player)"
                                 }
                             },
@@ -1255,7 +1297,7 @@
                                     "maxclass": "comment",
                                     "numinlets": 1,
                                     "numoutlets": 0,
-                                    "patching_rect": [ 250.0, 494.0, 230.0, 21.0 ],
+                                    "patching_rect": [ 250.0, 537.0, 230.0, 21.0 ],
                                     "text": "camera_turn: around the target"
                                 }
                             },
@@ -1265,7 +1307,7 @@
                                     "maxclass": "comment",
                                     "numinlets": 1,
                                     "numoutlets": 0,
-                                    "patching_rect": [ 490.0, 494.0, 230.0, 21.0 ],
+                                    "patching_rect": [ 490.0, 537.0, 230.0, 21.0 ],
                                     "text": "camera_move: distance"
                                 }
                             }
@@ -1273,8 +1315,26 @@
                         "lines": [
                             {
                                 "patchline": {
+                                    "destination": [ "obj-11", 1 ],
+                                    "source": [ "obj-10", 2 ]
+                                }
+                            },
+                            {
+                                "patchline": {
                                     "destination": [ "obj-12", 1 ],
                                     "source": [ "obj-10", 0 ]
+                                }
+                            },
+                            {
+                                "patchline": {
+                                    "destination": [ "obj-13", 1 ],
+                                    "source": [ "obj-10", 1 ]
+                                }
+                            },
+                            {
+                                "patchline": {
+                                    "destination": [ "obj-18", 1 ],
+                                    "source": [ "obj-10", 3 ]
                                 }
                             },
                             {
@@ -1299,18 +1359,6 @@
                                 "patchline": {
                                     "destination": [ "obj-10", 0 ],
                                     "source": [ "obj-8", 0 ]
-                                }
-                            },
-                            {
-                                "patchline": {
-                                    "destination": [ "obj-13", 1 ],
-                                    "source": [ "obj-10", 1 ]
-                                }
-                            },
-                            {
-                                "patchline": {
-                                    "destination": [ "obj-11", 1 ],
-                                    "source": [ "obj-10", 2 ]
                                 }
                             }
                         ]
@@ -1339,7 +1387,7 @@
                             "modernui": 1
                         },
                         "classnamespace": "box",
-                        "rect": [ 0.0, 26.0, 760.0, 720.0 ],
+                        "rect": [ 0.0, 26.0, 760.0, 721.0 ],
                         "default_fontsize": 13.0,
                         "gridsize": [ 5.0, 5.0 ],
                         "showontab": 1,
@@ -1378,8 +1426,8 @@
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 10.0, 130.0, 230.0, 23.0 ],
-                                    "text": "read tc.gamepad.drive.firstperson.json"
+                                    "patching_rect": [ 10.0, 130.0, 269.0, 23.0 ],
+                                    "text": "read tc.gamepad.drive.firstperson.json, dump"
                                 }
                             },
                             {
@@ -1389,8 +1437,8 @@
                                     "numinlets": 2,
                                     "numoutlets": 1,
                                     "outlettype": [ "" ],
-                                    "patching_rect": [ 351.0, 130.0, 234.0, 23.0 ],
-                                    "text": "read tc.gamepad.drive.thirdperson.json"
+                                    "patching_rect": [ 351.0, 130.0, 274.0, 23.0 ],
+                                    "text": "read tc.gamepad.drive.thirdperson.json, dump"
                                 }
                             },
                             {
@@ -1494,7 +1542,7 @@
                                     "maxclass": "comment",
                                     "numinlets": 1,
                                     "numoutlets": 0,
-                                    "patching_rect": [ 357.0, 328.0, 311.0, 25.0 ],
+                                    "patching_rect": [ 314.0, 327.0, 311.0, 25.0 ],
                                     "text": "Any dict with some of the attribute names as keys"
                                 }
                             },
@@ -1662,7 +1710,7 @@
                             "modernui": 1
                         },
                         "classnamespace": "box",
-                        "rect": [ 0.0, 26.0, 760.0, 720.0 ],
+                        "rect": [ 0.0, 26.0, 760.0, 721.0 ],
                         "showontab": 1,
                         "integercoordinates": 1,
                         "boxes": [],

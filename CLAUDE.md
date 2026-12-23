@@ -18,9 +18,12 @@ Max 9 package (min 9.1.4): first-person control of jit.gl cameras / objects / ji
   `patchers/gamepad.drive.bench.maxpat` + `javascript/tc.gamepad.bench.js` (verify / run / check_configs / `t <msg>`;
   insert it in debug.maxpat with `script newdefault benchbox 900 650 gamepad.drive.bench` + connect to `bridge`).
 - `javascript/tc.debug.bridge.js` + `patchers/debug.maxpat` — debug/test harness (see Testing).
-- `help/tc.fpcontrol.maxhelp` — help patch (tabs: basic, objects, rigs, reset, ?; tab varnames `basic_tab` / `q_tab`
-  are required, otherwise helpstarter.js adds duplicate tabs. Scene in `[p world]`, world `gpw`: `cam`, `torus_&_plato`
-  → `torus_anim` / `plato_anim` → `torus` / `plato`, `model`, `plane`, `dir_light`; names clash with debug.maxpat), ref `docs/tc.fpcontrol.maxref.xml`. `README.md` — user docs (partly outdated: still describes the
+- `help/tc.fpcontrol.maxhelp` — help patch (tabs: basic, objects, rigs, reset, 1st person, 3rd person, ?; tab varnames
+  `basic_tab` / `q_tab` are required, otherwise helpstarter.js adds duplicate tabs). Each tab has its own `jit.pworld`,
+  enabled by `[active]` (only the visible tab renders; `sel 0` also stops the drives, otherwise they catch up on the elapsed
+  time and the target jumps when the tab comes back) and its objects in `[p scene]`. Names are global, so they are prefixed
+  per tab: `basic_`, `obj_`, `rig_`, `reset_`, `fp_`, `tp_`. Keyboard / mouse in the demos: `[jit.anim.drive @ui_listen 1]`
+  with an explicit `@drawto`, scaled in `[p keys_mouse]` (its `anim_move` is +/-1 = 30 units/s). Ref `docs/tc.fpcontrol.maxref.xml`. `README.md` — user docs (partly outdated: still describes the
   old node-swapping approach).
 
 ## Rules
@@ -43,8 +46,11 @@ Max 9 package (min 9.1.4): first-person control of jit.gl cameras / objects / ji
   `world_bangs`, applies the camera and the target.
 - **Target** (`class Target`): always resolved to a jit.anim.node. An anim node is used as is; a jit.gl object resolves
   through `getanim` (its built-in node or the user-attached one — they can't be told apart, and the gl object's
-  transform attributes are forwarded to it anyway). Consequence: controlling a gl object sharing a user node moves the
-  whole group. Never re-parents anything.
+  transform attributes are forwarded to it anyway). A node only takes one gl object ("does not allow multiple
+  ob3d attachments"), but its child nodes and their objects move with it. Never re-parents anything.
+- **Attachment changes**: `Controller.follow_attachments()` (every frame) compares each gl object's `getanim` with the node
+  in use and switches to the new one, saving its pose. Needed when a patch opens too: nodes connected with patch cords are
+  attached a variable number of frames after the world starts. `resync` is only needed for deleted / recreated objects.
 - **Lazy world transforms**: jit.anim.node recomputes world transforms lazily. `Target.refresh()` sends `update_node`
   from the chain root down before reading; write paths `update_node` after writing. Forgetting this gives stale values.
 - **AnimMath**: scratch node `fp_math_node_<instance>` + jit.proxy. `rotate_vector(quat, v)` (via `localtoworld`),
